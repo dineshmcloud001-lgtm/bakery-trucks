@@ -1,6 +1,7 @@
 import 'server-only';
 import { cache } from 'react';
 import { cookies } from 'next/headers';
+import { io } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createClient } from './supabase/server';
 import { LANG_COOKIE, parseLang, type Lang } from './i18n';
@@ -15,6 +16,11 @@ export type Me =
 
 /** Verified JWT + profiles row. null = not logged in, no profile, or salesman switched off. Once per request. */
 export const getMe = cache(async (): Promise<Me | null> => {
+  // Who is logged in is per request: never part of a prerender. With Partial Prefetching,
+  // cookies can resolve while prerendering, and getClaims() reads the clock (token expiry),
+  // as do the trip-date reads after it (todayIST). io() stops the prerender here.
+  // In Server Actions and real requests it resolves immediately.
+  await io();
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   const userId = data?.claims?.sub;
