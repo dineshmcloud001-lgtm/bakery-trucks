@@ -51,11 +51,18 @@ async function main() {
   // --- salesmen ---
   const { data: salesmen, error } = await admin.from('salesmen').select('id, name, phone, user_id');
   if (error) throw error;
+  let done = 0;
   for (const s of salesmen) {
     const pin = SAMPLE_PINS[s.phone];
     if (!pin) continue;
     await upsertSalesmanLogin(admin, pepper, s, pin);
     console.log(`salesman  ${s.name.padEnd(8)} phone ${s.phone}  PIN ${pin}`);
+    done++;
+  }
+  if (!done) {
+    console.warn(
+      'No sample salesmen found. Load supabase/seed.sql first (SQL Editor, or `npx supabase db push --include-seed`), then run this again.',
+    );
   }
 }
 
