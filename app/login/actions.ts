@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient, pinPepper } from '@/lib/supabase/admin';
 import { afterWrongPin, isLocked, isPin, isWrongLogin, normalisePhone, pinPassword, salesmanEmail } from '@/lib/auth-core';
 import { LANG_COOKIE, parseLang, type TKey } from '@/lib/i18n';
+import { todayIST } from '@/lib/dates';
 
 export type SalesmanLoginState = { error: TKey } | null;
 
@@ -29,7 +30,7 @@ export async function salesmanLogin(_prev: SalesmanLoginState, form: FormData): 
   if (isLocked(attempt, now)) return { error: 'locked' };
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword({
+  const { data: auth, error } = await supabase.auth.signInWithPassword({
     email: salesmanEmail(phone),
     password: pinPassword(pinPepper(), phone, pin),
   });
@@ -46,9 +47,10 @@ export async function salesmanLogin(_prev: SalesmanLoginState, form: FormData): 
   if (attempt) await admin.from('login_attempts').delete().eq('phone', phone);
 
   // RLS shows a salesman their own row only while active, and only today's own trip.
+  // The filters say the same thing explicitly, so a wider policy can't break login.
   const [{ data: me }, { data: trip }] = await Promise.all([
-    supabase.from('salesmen').select('id').maybeSingle(),
-    supabase.from('trips').select('id').maybeSingle(),
+    supabase.from('salesmen').select('id').eq('user_id', auth.user.id).maybeSingle(),
+    supabase.from('trips').select('id').eq('trip_date', todayIST()).maybeSingle(),
   ]);
   if (!me || !trip) {
     await supabase.auth.signOut();
@@ -66,14 +68,18 @@ export async function adminLogin(_prev: AdminLoginState, form: FormData): Promis
   if (!email || !password) return { error: 'Enter your email and password.' };
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  const { data: auth, error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) {
     if (isWrongLogin(error)) return { error: 'Email or password is wrong.' };
     console.error('admin login failed:', error.status, error.code ?? error.name);
     return { error: 'Could not reach the server. Please try again.' };
   }
 
-  const { data: profile } = await supabase.from('profiles').select('role').maybeSingle();
+  // Filter by id: an admin can read every profile (RLS admin_all), so without it
+  // this returns all rows and maybeSingle() fails as soon as salesmen exist.
+  const { data: profile, error: profileError } = await supabase
+    .from('profiles').select('role').eq('id', auth.user.id).maybeSingle();
+  if (profileError) console.error('admin login: reading profile failed:', profileError.code, profileError.message);
   if (profile?.role !== 'ADMIN') {
     await supabase.auth.signOut();
     return { error: 'This login is not an admin.' };
