@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bakery Trucks Prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Madurai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: plain, warm and big, for non-technical bakery staff
+   IDEA: the paper load sheet turned into two live screens that share one day's data
+   PICTURE: the owner's truck cards beside the salesman's phone, updating together
+   COLOUR/TYPE: cream ground, burnt-orange actions, pastel truck cards; Hind Madurai for Tamil + Latin
+   LAYOUT: thin prototype toolbar; admin pane left, phone right; one pane at a time below 900px */
+:root{color-scheme:light dark;--bg:light-dark(#fbf4e9,#1a1410);--card:light-dark(#fffaf2,#261d17);--ink:light-dark(#2a1d14,#f4eadf);--mut:light-dark(#76604f,#b9a796);--line:light-dark(#e6d5bf,#3e3128);--br:#a94d17;--gr:light-dark(#2e7d32,#6cc474);--am:light-dark(#a86400,#f0a733);--bl:light-dark(#1f5fa8,#77aff0);--gy:light-dark(#7d7d7d,#a3a3a3);--rd:light-dark(#c62828,#ef7b7b);--c0:light-dark(#ffe1cc,#4a2f22);--c1:light-dark(#d4f1e1,#1d3a2c);--c2:light-dark(#d6e8fb,#1d3047);--c3:light-dark(#e7defa,#33284a);--c4:light-dark(#fff0b3,#453b18)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Hind Madurai",system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--br);outline-offset:2px}
+h2,h3,h4{line-height:1.1;text-wrap:balance}
+.err{color:var(--rd);font-weight:600;margin:6px 0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.tb{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:8px max(2vw,12px);border-bottom:1px solid var(--line);background:var(--card);min-height:58px}
+.tb h1{font-size:17px;margin:0 auto 0 0;font-weight:700}
+.tb h1 small{font-weight:400;color:var(--mut);font-size:13px;margin-left:8px}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:none;padding:6px 14px;min-height:40px}
+.seg button.on{background:var(--br);color:#fff}
+.lnk{border:1px solid var(--line);background:none;border-radius:10px;padding:6px 12px;min-height:40px;font-size:14px}
+@media(max-width:900px){.seg .wide{display:none}}
+@media(max-width:600px){.tb{gap:6px 8px;padding:6px 10px}.tb h1{width:100%;font-size:15px}.seg button,.lnk{min-height:36px;padding:4px 10px;font-size:13px}}
+</style>
+<header class="tb">
+  <h1>🍞 Bakery Trucks · prototype<small>Sample data · login 98402 22001 · PIN 1111</small></h1>
+  <div class="seg" role="group" aria-label="View">
+    <button class="wide" data-a="mode" data-m="both">Both</button>
+    <button data-a="mode" data-m="admin">Admin</button>
+    <button data-a="mode" data-m="sal">Salesman</button>
+  </div>
+    <button class="lnk" data-a="reset">Reset demo</button>
+</header>
+
+<style>
+main{display:flex;justify-content:center;align-items:flex-start;gap:clamp(20px,4vw,56px);padding:16px;height:calc(100vh - 59px);overflow:auto;background:light-dark(#f1e3cf,#120d0a)}
+main.admin #salp,main.sal #admp{display:none}
+.pane{display:flex;flex-direction:column;align-items:center;gap:8px;width:400px;flex:none}
+.plab{font-size:14px;font-weight:700;color:var(--mut)}
+.phone{width:100%;height:min(820px,calc(100vh - 120px));border-radius:32px;border:9px solid light-dark(#2a1d14,#000);background:var(--bg);display:flex;flex-direction:column;overflow:hidden;position:relative;box-shadow:0 18px 50px rgba(60,30,10,.18)}
+#aw{display:block}
+#adm{height:calc(100% - 26px);overflow:auto;padding:14px 14px 32px}
+@media(max-width:900px){main{display:block;height:auto;padding:0;overflow:visible}main.both #salp{display:none}.pane{width:auto;display:block}.plab{display:none}.phone{border:0;border-radius:0;height:auto;min-height:calc(100vh - 59px);overflow:visible;box-shadow:none}#adm{height:auto}.ov,.sov{position:fixed!important}}
+</style>
+<main id="app">
+  <section class="pane" id="admp" aria-label="Admin"><div class="plab">Admin · owner's phone</div><div class="phone" id="aw"><div class="bls bla">ஸ்ரீ ராஜாசுவாமி துணை</div><div id="adm"></div><div id="aov"></div></div></section>
+  <section class="pane" id="salp" aria-label="Salesman"><div class="plab">Salesman · on the truck</div><div class="phone S" id="ph"></div></section>
+</main>
+
+<style>
+/* admin */
+.ah{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-bottom:16px}
+.ah h2{font-size:28px;margin:0}
+.ah .dt{color:var(--mut);width:100%;display:flex;align-items:center;gap:10px;margin-top:-2px}
+.ah .sp{margin-left:auto}
+.live{display:inline-flex;align-items:center;gap:6px;background:color-mix(in srgb,var(--gr) 16%,transparent);color:var(--gr);font-weight:700;border-radius:99px;padding:2px 11px;font-size:14px}
+.live i{width:9px;height:9px;border-radius:50%;background:var(--gr);animation:p 1.6s infinite}
+@keyframes p{50%{opacity:.2}}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:8px 18px;border-radius:12px;border:0;background:var(--br);color:#fff;font-weight:600;font-size:16px;text-decoration:none}
+.btn.ghost{background:none;color:var(--ink);border:1.5px solid var(--line)}
+.btn.ok{background:#2e7d32}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
+.tc{border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:12px;border:1px solid color-mix(in srgb,var(--ink) 8%,transparent)}
+.tc.fl{animation:fl 1.3s}
+@keyframes fl{0%{box-shadow:0 0 0 0 var(--br)}100%{box-shadow:0 0 0 16px transparent}}
+.th{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap}
+.tc h3{margin:0;font-size:19px;white-space:nowrap}
+.who{color:var(--mut);font-size:15px;margin-top:-8px}
+.bdg{font-size:13px;font-weight:700;padding:3px 10px;border-radius:99px;color:light-dark(#fff,#140f0b);white-space:nowrap}
+.bdg{display:inline-flex;align-items:center;gap:6px}
+.bdg i{width:9px;height:9px;border-radius:50%;background:currentColor}
+.b-ON_ROUTE{background:var(--gr)}.b-SENT{background:var(--am)}.b-SETTLED{background:var(--bl)}.b-NONE{background:var(--gy)}
+/* status blink: On Road = steady heartbeat, Back = urgent (needs cash check), No trip = slow reminder */
+.b-ON_ROUTE i{animation:bk 1.4s ease-in-out infinite}
+.b-SENT{animation:bkb 1s ease-in-out infinite}.b-SENT i{animation:bk .5s steps(1) infinite}
+.b-NONE{animation:bkn 2.4s ease-in-out infinite}
+.b-SETTLED i{display:none}
+@keyframes bk{50%{opacity:.15}}
+@keyframes bkb{50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--am) 35%,transparent);filter:brightness(1.12)}}
+@keyframes bkn{50%{opacity:.45}}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stats div{background:color-mix(in srgb,var(--card) 72%,transparent);border-radius:12px;padding:8px 12px}
+.stats small,.prow{display:flex;justify-content:space-between;color:var(--mut);font-size:14px}
+.stats b{font-size:20px;white-space:nowrap}
+.bar{height:10px;border-radius:9px;background:color-mix(in srgb,var(--ink) 12%,transparent);overflow:hidden;margin-top:4px}
+.bar i{display:block;height:100%;background:var(--gr);transition:width .5s}
+.rt{font-size:14px;color:var(--mut)}
+.note{font-size:14px;font-weight:600;color:var(--am)}
+.empty{border:2px dashed color-mix(in srgb,var(--ink) 25%,transparent);border-radius:12px;padding:16px;color:var(--mut);text-align:center}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:auto}
+.acts .btn{min-height:54px;font-size:17px}
+.acts small{font-weight:400;font-size:13px;opacity:.92}
+.acts .full{grid-column:1/-1}
+.btn.bkb{gap:4px;color:var(--br);border-color:var(--br);font-weight:700}
+.pbtn{display:block;width:100%;text-align:left;background:none;border:0;padding:6px 8px;margin:-6px -8px;width:calc(100% + 16px);border-radius:12px;cursor:pointer}
+.pbtn:hover{background:color-mix(in srgb,var(--card) 50%,transparent)}
+.nv{display:block;margin-top:5px;font-size:13px;font-weight:700;color:var(--am)}.nv.ok{color:var(--gr)}
+.nvl{display:grid;gap:6px}
+.nvr{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 12px;border-radius:12px;border:1px solid var(--line);border-left:5px solid var(--am);background:var(--bg)}
+.nvr.vis{border-left-color:var(--gr)}
+.nvr small{display:block;color:var(--mut);font-size:13px}
+.nvr .due{color:var(--rd);white-space:nowrap}.nvr>b{white-space:nowrap}
+.h-nv{color:var(--am)}.h-v{color:var(--gr)}
+.onr{display:flex;align-items:center;justify-content:center;text-align:center;min-height:54px;border-radius:12px;border:2px dashed color-mix(in srgb,var(--gr) 60%,transparent);color:var(--gr);font-weight:700;font-size:15px;background:color-mix(in srgb,var(--card) 60%,transparent)}
+.btn:disabled{background:color-mix(in srgb,var(--gy) 55%,var(--card));color:color-mix(in srgb,var(--ink) 60%,transparent);cursor:not-allowed}
+.tiles{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr))}
+.tile{background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:16px;min-height:128px;display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left}
+.tile .ic{font-size:36px}.tile b{font-size:21px}.tile small{color:var(--mut);font-size:15px}
+.srch{width:100%;margin-bottom:12px}
+.row{display:flex;align-items:center;gap:12px;padding:10px 14px;background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:8px}
+.row.off{opacity:.5}
+.row .main{flex:1;text-align:left;background:none;border:0;padding:4px 0;min-height:44px;font-size:17px;font-weight:600;overflow-wrap:anywhere}
+.row small{display:block;color:var(--mut);font-weight:400;font-size:14px}
+.tag{font-size:12px;font-weight:700;background:var(--am);color:light-dark(#fff,#140f0b);border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:2px}
+.sw{position:relative;width:54px;height:32px;flex:none}
+.edb{flex:none;min-height:44px;padding:0 12px;border-radius:10px;border:2px solid var(--br);background:var(--card);color:var(--br);font-weight:700;font-size:15px;white-space:nowrap}
+.row.off .edb{opacity:1}
+.sw input{opacity:0;position:absolute;inset:0;margin:0;cursor:pointer;z-index:1}
+.sw span{position:absolute;inset:0;border-radius:99px;background:var(--gy);transition:.2s}
+.sw span::after{content:"";position:absolute;top:4px;left:4px;width:24px;height:24px;border-radius:50%;background:#fff;transition:.2s}
+.sw input:checked+span{background:var(--gr)}.sw input:checked+span::after{left:26px}
+.sw input:focus-visible+span{outline:3px solid var(--br);outline-offset:2px}
+.ov{position:absolute;inset:0;background:rgba(20,12,6,.5);display:flex;align-items:flex-end;z-index:20}
+.dlg{background:var(--card);border-radius:20px 20px 0 0;width:100%;max-height:94%;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.dh{padding:14px 16px;border-bottom:1px solid var(--line)}
+.dh h3{margin:0;font-size:21px}.dh small{color:var(--mut)}
+.db{padding:14px 16px;overflow:auto}
+.db h4{margin:18px 0 6px;font-size:17px}
+.df{padding:10px 16px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);display:flex;gap:10px;justify-content:flex-end;align-items:center;flex-wrap:wrap}
+.df .lv{width:100%;font-size:17px;display:flex;justify-content:space-between}.df .lv b{font-size:22px}
+.df .btn{flex:1}.df .err{width:100%;margin:0}
+.g2{display:grid;gap:0 14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+.fld{display:grid;gap:4px;margin-bottom:12px}
+.fld label{font-weight:600;font-size:15px}
+.t{min-height:46px;border:1.5px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--bg);font-size:16px;width:100%}
+.ir{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.ir .nm{flex:1}.ir .nm small{display:block;color:var(--mut);font-size:14px}
+.stp{display:flex;align-items:center;gap:6px}
+.stp button{width:44px;height:44px;flex:none;border-radius:10px;border:0;background:var(--br);color:#fff;font-size:24px;font-weight:700;line-height:1}
+.stp input{width:64px;height:44px;text-align:center;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);font-size:18px;font-weight:700}
+.warn{background:color-mix(in srgb,var(--am) 15%,transparent);border-radius:10px;padding:10px 12px;font-weight:600}
+.chk{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);min-height:44px}
+.chk input{width:22px;height:22px;accent-color:var(--br)}
+.chk small{color:var(--mut)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:7px 4px;border-bottom:1px solid var(--line);text-align:left}
+th{font-size:13px;color:var(--mut);font-weight:600}
+.n{text-align:right;white-space:nowrap}
+.kv{display:grid;grid-template-columns:1fr auto;gap:2px 16px;font-size:16px}
+.kv b{text-align:right;white-space:nowrap}
+.res{border-radius:12px;padding:12px 14px;font-weight:700;font-size:18px;margin-top:10px;color:#fff}
+.res.ok{background:#2e7d32}.res.sh{background:#c62828}.res.ex{background:#b26a00}
+.scroll{overflow-x:auto}
+.toast{position:absolute;left:50%;bottom:24px;width:max-content;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:12px;font-weight:600;z-index:40;max-width:calc(100% - 32px);text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+</style>
+
+<style>
+/* salesman phone */
+.S{font-size:18px}
+.shd{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:4px 10px 10px;background:var(--br);color:#fff;position:sticky;top:0;z-index:3}
+.shd b{flex:1;font-size:18px;line-height:1.2}
+.shd small{display:block;font-weight:400;font-size:14px;opacity:.92}
+.ib{min-height:46px;min-width:46px;border-radius:12px;border:1.5px solid rgba(255,255,255,.55);background:rgba(255,255,255,.12);color:#fff;font-weight:700;padding:0 9px;font-size:15px;white-space:nowrap}
+.sb{flex:1;overflow:auto;padding:14px 14px 24px}
+.sb h3{font-size:19px;margin:18px 0 8px}
+.sbar{position:sticky;bottom:0;z-index:3;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line);display:flex;gap:10px}
+.big{flex:1;min-height:60px;border-radius:14px;border:0;background:var(--br);color:#fff;font-size:20px;font-weight:700;padding:0 14px}
+.big.ghost{background:none;color:var(--ink);border:2px solid var(--line);flex:0 0 auto}
+.big.ok{background:#2e7d32}
+.hi{font-size:20px;font-weight:700;margin:2px 0 0}.hi small{display:block;font-size:15px;font-weight:400;color:var(--mut)}
+.sst{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 10px}
+.sst div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 12px}
+.sst small{display:block;color:var(--mut);font-size:15px}
+.sst b{font-size:23px;white-space:nowrap}
+.wide-btn{width:100%;min-height:56px;border-radius:14px;border:2px solid var(--line);background:var(--card);font-size:18px;font-weight:700;margin-top:4px}
+.wide-btn.dash{border-style:dashed;color:var(--br);border-color:var(--br)}
+.shop{display:flex;width:100%;align-items:center;gap:10px;text-align:left;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px;min-height:66px;font-size:18px}
+.shop b{display:block;line-height:1.2}
+.shop small{color:var(--mut);font-size:15px}
+.shop .go{margin-left:auto;color:var(--br);font-weight:700;font-size:26px}
+.shop .due{color:var(--rd);font-weight:600}
+.shop.done{opacity:.62;cursor:default}
+.shop.done .go{color:var(--gr);font-size:22px}
+.alldone{background:#2e7d32;color:#fff;border-radius:14px;padding:16px;font-weight:700;font-size:20px;text-align:center}
+.lastrow{display:flex;gap:8px;margin:4px 0 12px}
+.lastrow button{flex:1;min-height:52px;border-radius:12px;border:2px solid var(--line);background:var(--card);font-size:16px;font-weight:600}
+.it{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+.it .nm{display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap}
+.it .nm b{font-size:20px}.it .nm small{color:var(--mut);font-size:15px}
+.it .lf{font-size:15px;color:var(--mut)}.it .lf b{color:var(--ink);font-size:17px}
+.it .two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+.it .two label{font-size:15px;font-weight:700;display:block;margin-bottom:3px}
+.S .stp{gap:4px}
+.S .stp button{width:48px;height:52px}
+.S .stp input{flex:1;width:100%;height:52px;font-size:21px}
+.pay{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pay button{min-height:58px;border-radius:14px;border:2px solid var(--line);background:var(--card);font-size:19px;font-weight:700}
+.pay button.on{border-color:var(--br);background:var(--br);color:#fff}
+.sum{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin:12px 0}
+.sum div{display:flex;justify-content:space-between;gap:10px;padding:4px 0}
+.sum b{white-space:nowrap}
+.sum .tot{font-size:22px;font-weight:700;border-top:1px solid var(--line);margin-top:4px;padding-top:8px}
+.bigin{width:100%;min-height:60px;font-size:26px;font-weight:700;border:2px solid var(--br);border-radius:14px;padding:0 14px;background:var(--card)}
+.S .fld label{font-size:17px}.S .fld label small{font-weight:400;color:var(--mut)}
+.S .t{min-height:54px;font-size:18px}
+.tks{display:grid;gap:8px}
+.tks button{min-height:56px;border-radius:14px;border:2px solid var(--line);background:var(--card);font-size:19px;font-weight:700;text-align:left;padding:0 16px}
+.tks button.on{border-color:var(--br);background:var(--br);color:#fff}
+.pin{display:flex;gap:10px;justify-content:center;margin:10px 0}
+.pin i{width:52px;height:60px;border-radius:12px;border:2px solid var(--line);display:grid;place-items:center;font-size:26px;font-style:normal;background:var(--card)}
+.kp{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.kp button{min-height:60px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);font-size:26px;font-weight:700}
+.kp button.go{background:var(--br);color:#fff;border-color:var(--br)}
+.dots{display:flex;gap:8px;align-items:center;margin:2px 0 12px}
+.dots i{width:13px;height:13px;border-radius:50%;background:var(--line)}
+.dots i.on{background:var(--br)}
+.dots span{margin-left:6px;font-weight:700}
+.stk{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin-bottom:8px}
+.stk .q{font-size:30px;font-weight:700;min-width:52px;text-align:center;line-height:1}
+.stk small{display:block;color:var(--mut);font-size:14px}
+.den{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+.den .v{width:64px;font-weight:700;font-size:20px}
+.den .stp{flex:1}
+.den .lt{width:92px;text-align:right;font-weight:600;white-space:nowrap}
+.cbox{background:var(--br);color:#fff;border-radius:14px;padding:12px 16px;margin-top:12px;display:flex;justify-content:space-between;font-size:20px;font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.chip{min-height:46px;padding:0 14px;border-radius:99px;border:2px solid var(--line);background:var(--card);font-size:16px;font-weight:700}
+.chip.on{background:var(--br);border-color:var(--br);color:#fff}
+.exp{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+.exp .top{display:flex;gap:8px}
+.exp .x{width:52px;border-radius:12px;border:2px solid var(--line);background:none;font-size:20px}
+.msg{border-radius:18px;padding:22px 18px;font-size:23px;font-weight:700;text-align:center;color:#fff;margin-bottom:12px;line-height:1.3}
+.msg.ok{background:#2e7d32}.msg.sh{background:#c62828}.msg.ex{background:#b26a00}
+.fin{text-align:center;padding:40px 10px}
+.fin .ic{font-size:76px;line-height:1}
+.fin h2{font-size:28px;margin:10px 0 6px}
+.sov{position:absolute;inset:0;background:rgba(20,12,6,.55);display:grid;place-items:center;padding:16px;z-index:30}
+.sdlg{background:var(--card);border-radius:20px;padding:22px 18px;width:100%;max-width:380px;text-align:center}
+.sdlg p{font-size:21px;font-weight:700;margin:0 0 16px;line-height:1.35}
+.sdlg .btns{display:grid;gap:10px}
+.S .toast{bottom:96px}
+.bls{width:100%;text-align:center;font-size:12px;font-weight:600;letter-spacing:.02em;line-height:1.4;opacity:.92}
+.bla{position:sticky;top:0;z-index:5;height:26px;display:flex;align-items:center;justify-content:center;background:var(--br);color:#fff;opacity:1}
+.nvbox{background:color-mix(in srgb,#b26a00 12%,var(--card));border:2px solid #b26a00;border-radius:14px;padding:10px 14px;margin:12px 0;font-size:17px}
+.nvbox b{display:block;margin-bottom:4px}.nvbox small{color:var(--mut)}
+.nvbox.ok{background:color-mix(in srgb,#2e7d32 10%,var(--card));border-color:#2e7d32}.nvbox.ok b{margin:0;color:#2e7d32}
+.bk{display:inline-flex;align-items:center;gap:2px;min-height:46px;padding:0 12px 0 6px;border-radius:12px;border:0;background:#fff;color:#7a320b;font-size:16px;font-weight:700;flex:none;box-shadow:0 2px 0 rgba(0,0,0,.15)}
+.lo{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:0;min-height:46px;min-width:58px;padding:2px 8px;border-radius:12px;border:0;background:#6e2a07;color:#fff;font-size:12px;font-weight:700;flex:none;line-height:1.1}
+.lo svg{margin-bottom:1px}
+.info{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px;font-size:17px}
+.info span{color:var(--mut)}.info b{text-align:right}
+.addsm{min-height:44px;padding:0 14px;border-radius:99px;border:1.5px dashed var(--br);background:none;color:var(--br);font-size:15px;font-weight:700;margin:2px 0 4px}
+.shop.done{opacity:1;cursor:default;background:color-mix(in srgb,var(--gr) 7%,var(--card));padding:10px 10px 10px 12px}
+.shop.done b{color:var(--mut)}
+.shop .ck{color:var(--gr);font-size:24px;font-weight:700;flex:none}
+.eb{margin-left:auto;flex:none;min-height:44px;padding:0 12px;border-radius:12px;border:2px solid var(--br);background:var(--card);color:var(--br);font-size:15px;font-weight:700}
+.rmv{display:block;margin:6px auto 0;min-height:44px;background:none;border:0;color:var(--rd);font-weight:700;font-size:16px;text-decoration:underline}
+.stbl{background:var(--card);border:1px solid var(--line);border-radius:14px;border-collapse:separate;border-spacing:0;overflow:hidden;font-size:16px}
+.stbl th{font-size:13px;line-height:1.2;vertical-align:bottom;padding:8px 6px}
+.stbl td{padding:9px 6px}.stbl td:first-child,.stbl th:first-child{padding-left:12px}.stbl td:last-child,.stbl th:last-child{padding-right:12px}
+.stbl .lft{font-weight:700;font-size:19px}
+.stbl tfoot td{font-weight:700;border-bottom:0;background:color-mix(in srgb,var(--br) 8%,transparent)}
+</style>
+
+<script>
+{
+/* ===================== helpers ===================== */
+const KEY='bakery-proto-v4', UKEY='bakery-proto-ui-v4';
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
+const niceDate=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short',year:'numeric'})};
+const inr=n=>(n<0?'−':'')+'₹'+Math.abs(Math.round(n)).toLocaleString('en-IN');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const int=v=>{const n=parseInt(String(v??'').replace(/[^\d]/g,''),10);return Number.isFinite(n)?n:0};
+const sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);
+let seq=Math.floor(Math.random()*1e6);const uid=p=>p+(seq++).toString(36);
+const by=(arr,id)=>arr.find(x=>x.id===id);
+const ADMIN_PHONE='98400 12345';
+const DENOMS=[500,200,100,50,20,10];
+const TAGS=['Diesel','Food','Toll','Other'];
+
+/* ===================== business rules (mirrors lib/calc.ts) ===================== */
+const calc={
+  // Per shop: bill = Σ (give − takeBack) × priceSnapshot. Negative when expired returns exceed today's supply.
+  bill:lines=>sum(lines,l=>(l.give-l.back)*l.price),
+  // Whatever is not paid stays on the shop's running balance; paying more clears old dues.
+  newBalance:(prev,bill,received)=>prev+bill-received,
+  given:(trip,id)=>sum(trip.deliveries,d=>sum(d.lines.filter(l=>l.itemId===id),l=>l.give)),
+  back:(trip,id)=>sum(trip.deliveries,d=>sum(d.lines.filter(l=>l.itemId===id),l=>l.back)),
+  // Live truck stock = loaded − Σ given. Expired items taken back are waste, never re-sold.
+  left:(trip,id)=>{const L=trip.load.find(l=>l.itemId===id);return (L?L.qty:0)-calc.given(trip,id)},
+  sales:trip=>sum(trip.deliveries,d=>d.bill),
+  cashIn:trip=>sum(trip.deliveries.filter(d=>d.mode==='CASH'),d=>d.received),
+  gpayIn:trip=>sum(trip.deliveries.filter(d=>d.mode==='GPAY'),d=>d.received),
+  creditAdded:trip=>sum(trip.deliveries,d=>d.bill-d.received),
+  // Expected cash in hand = opening cash (for change) + cash collected
+  expectedCash:trip=>trip.openingCash+calc.cashIn(trip),
+  counted:(denoms,coins)=>sum(DENOMS,v=>v*(denoms[v]||0))+coins,
+  // difference = counted + expenses − expected → 0 tallies, < 0 short, > 0 extra
+  difference:(counted,expenses,expected)=>counted+expenses-expected,
+  loadValue:trip=>sum(trip.load,l=>l.qty*l.price)
+};
+
+/* ===================== seed data ===================== */
+const ITEMS=[['Bread','பிரட்',33],['Plate Bun','தட்டு பன்',24],['Round Bun','குண்டு பன்',60],['Cream Bun','கிரீம் பன்',33],['Mini Bun','மினி பன்',25],['Ooty Varikki','ஊட்டி வரிக்கி',28],['Manja Varikki','மஞ்ச வரிக்கி',60],['Round Varikki','வட்ட வரிக்கி',24],['Stick Varikki','குச்சி வரிக்கி',24],['Cone','கோன்',40],['Salt Biscuit','சால்ட் பிஸ்கட்',80],['Cashew Biscuit','முந்திரி பிஸ்கட்',80],['Mini Salt Biscuit','மி சால்ட் பிஸ்கட்',33],['Mini Cashew Biscuit','மி முந்திரி பிஸ்கட்',33],['Mini Cake','மினி கேக்',33],['Cashew Cake','முந்திரி கேக்',32],['Banana Cake','பனானா கேக்',32],['Plain Cake','பிளைன் கேக்',32],['Plain Cake Bar','பிளைன் கேக் பார்',33],['Japanese','ஜப்னீஸ்',40],['Mixture 40','மிக்சர் 40',40],['Mixture 16','மிக்சர் 16',16],['₹80 Mixture','80 Rs மிக்சர்',80]];
+function mkTrip(S,o){
+  const t={id:uid('tr'),date:today(),truckId:o.truckId,routeId:o.routeId,driverId:o.driverId,salesmanId:o.salesmanId,openingCash:o.openingCash,status:'ON_ROUTE',createdAt:Date.now(),
+    load:Object.entries(o.qty).filter(([,q])=>q>0).map(([itemId,qty])=>({itemId,qty,price:by(S.items,itemId).price})),deliveries:[],settlement:null};
+  S.trips.push(t);return t;
+}
+function deliver(S,trip,shopId,lines,mode,received){
+  const shop=by(S.shops,shopId);const bill=calc.bill(lines);const prev=shop.balance;
+  const d={id:uid('dl'),shopId,time:Date.now(),mode,received,bill,prevBal:prev,newBal:calc.newBalance(prev,bill,received),lines};
+  trip.deliveries.push(d);shop.balance=d.newBal;return d;
+}
+const L=(trip,o)=>Object.entries(o).map(([itemId,[give,back]])=>({itemId,give,back,price:trip.load.find(l=>l.itemId===itemId).price}));
+function denomsFor(a){const d={};for(const v of DENOMS){d[v]=Math.floor(a/v);a-=d[v]*v}return {d,coins:a}}
+function seed(){
+  const S={
+    items:ITEMS.map((x,i)=>({id:'i'+(i+1),en:x[0],ta:x[1],price:x[2],sort:i+1,active:true})),
+    trucks:['TN 09 AB 3453','TN 09 CD 1178','TN 09 EF 5521','TN 09 GH 7740','TN 09 JK 2086'].map((no,i)=>({id:'t'+(i+1),no,active:true})),
+    drivers:[['Ravi','98401 11001'],['Senthil','98401 11002'],['Prakash','98401 11003'],['Muthu','98401 11004'],['Arjun','98401 11005']].map(([name,phone],i)=>({id:'d'+(i+1),name,phone,active:true})),
+    salesmen:[['Karthik','98402 22001','1111'],['Suresh','98402 22002','2222'],['Vijay','98402 22003','3333'],['Mani','98402 22004','4444'],['Bala','98402 22005','5555']].map(([name,phone,pin],i)=>({id:'s'+(i+1),name,phone,pin,active:true})),
+    routes:[{id:'r1',name:'Ashok Nagar',active:true},{id:'r2',name:'Vadapalani',active:true},{id:'r3',name:'Porur',active:true}],
+    shops:[['Murugan Stores','Ashok Nagar 4th Ave','r1',0],['Sri Lakshmi Bakery','Ashok Nagar 11th St','r1',450],['Ganesh Tea Stall','Jafferkhanpet','r1',0],['Anbu Provisions','KK Nagar','r1',1200],
+      ['Selvam Stores','Vadapalani Main Rd','r2',0],['Annai Mini Mart','Arcot Rd','r2',300],['Kumar Tea Kadai','Saligramam','r2',0],['Saravana Stores','Virugambakkam','r2',650],
+      ['Balaji Provisions','Porur Junction','r3',0],['Velmurugan Stores','Ramapuram','r3',220],['Ram Tea Stall','Valasaravakkam','r3',0],['Thangam Stores','Mugalivakkam','r3',0]]
+      .map(([name,area,routeId,balance],i)=>({id:'sh'+(i+1),name,area,routeId,balance,owner:'',phone:'',landmark:'',active:true,isNew:false})),
+    trips:[]};
+  const t1=mkTrip(S,{truckId:'t1',routeId:'r1',driverId:'d1',salesmanId:'s1',openingCash:500,qty:{i1:40,i2:30,i4:30,i6:20,i11:12,i15:24,i17:20,i21:15}});
+  let b=calc.bill(L(t1,{i1:[8,1],i2:[6,0],i4:[5,0],i15:[6,1]}));
+  deliver(S,t1,'sh1',L(t1,{i1:[8,1],i2:[6,0],i4:[5,0],i15:[6,1]}),'CASH',b);
+  deliver(S,t1,'sh2',L(t1,{i1:[6,0],i6:[5,0],i11:[2,0]}),'GPAY',500);
+  const t2=mkTrip(S,{truckId:'t2',routeId:'r2',driverId:'d2',salesmanId:'s2',openingCash:500,qty:{i1:30,i3:12,i5:30,i9:20,i12:10,i18:20,i22:30}});
+  const v=[['sh5',{i1:[10,0],i5:[10,1],i22:[10,0]},'CASH',null],['sh6',{i1:[6,0],i3:[4,0],i18:[5,0]},'CASH',800],['sh7',{i5:[8,0],i9:[10,2]},'GPAY',null],['sh8',{i1:[8,1],i12:[4,0],i18:[6,0]},'CASH',1000]];
+  for(const [s,o,m,r] of v){const ln=L(t2,o);deliver(S,t2,s,ln,m,r===null?calc.bill(ln):r)}
+  const exp=[{amt:300,tag:'Diesel'},{amt:80,tag:'Food'}];const expected=calc.expectedCash(t2);const expT=380;const counted=expected-expT-50;const dd=denomsFor(counted);
+  t2.settlement={denoms:dd.d,coins:dd.coins,expenses:exp,expected,counted,expTotal:expT,diff:calc.difference(counted,expT,expected),sentAt:Date.now()};
+  t2.status='SENT';
+  // Closed example: Porur route, all shops visited, cash tallied, admin closed it
+  const t3=mkTrip(S,{truckId:'t3',routeId:'r3',driverId:'d3',salesmanId:'s3',openingCash:500,qty:{i1:30,i4:20,i10:15,i16:15,i20:12,i21:20}});
+  const v3=[['sh9',{i1:[10,0],i4:[6,1],i21:[6,0]},'CASH',null],['sh10',{i1:[8,0],i10:[5,0],i16:[5,0]},'CASH',800],['sh11',{i4:[8,0],i20:[6,0]},'GPAY',null],['sh12',{i1:[7,1],i16:[6,0],i21:[8,0]},'CASH',null]];
+  for(const [sh,o,m,r] of v3){const ln=L(t3,o);deliver(S,t3,sh,ln,m,r===null?calc.bill(ln):r)}
+  const exp3=[{amt:250,tag:'Diesel'},{amt:60,tag:'Food'}],expected3=calc.expectedCash(t3),counted3=expected3-310,dd3=denomsFor(counted3);
+  t3.settlement={denoms:dd3.d,coins:dd3.coins,expenses:exp3,expected:expected3,counted:counted3,expTotal:310,diff:0,sentAt:Date.now()};
+  t3.status='SETTLED';t3.settledAt=Date.now();
+  return S;
+}
+
+/* ===================== state ===================== */
+let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!S.items)S=seed();
+const freshA=()=>({view:'dash',kind:null,modal:null,trip:null,form:null,q:'',err:''});
+const freshS=()=>({view:'login',tripId:null,loginTruck:null,pin:'',err:'',shopId:null,draft:null,editing:null,eod:null,ask:null,help:false,nf:null});
+let U;try{U=JSON.parse(localStorage.getItem(UKEY))}catch(e){}
+if(!U||!U.s)U={mode:innerWidth<900?'admin':'both',lang:'ta',a:freshA(),s:freshS()};
+U.a.modal=null;U.s.ask=null;U.s.help=false;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));localStorage.setItem(UKEY,JSON.stringify(U))}catch(e){}};
+const saveU=()=>{try{localStorage.setItem(UKEY,JSON.stringify(U))}catch(e){}};
+// Open trip = On Road or Back (not yet closed by admin). A closed trip frees the truck.
+const isOpen=t=>t.status==='ON_ROUTE'||t.status==='SENT';
+const tripToday=truckId=>S.trips.find(t=>t.truckId===truckId&&t.date===today());
+const openTrip=truckId=>S.trips.find(t=>t.truckId===truckId&&isOpen(t));
+const lastTripToday=truckId=>S.trips.filter(t=>t.truckId===truckId&&t.date===today()).pop();
+const routeShops=id=>S.shops.filter(s=>s.active&&s.routeId===id);
+const itemSort=(a,b)=>(by(S.items,a.itemId)?.sort||0)-(by(S.items,b.itemId)?.sort||0);
+const hhmm=ms=>new Date(ms).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'});
+// Visited = shops with a delivery on this trip; Not visited = active route shops without one
+function shopSplit(tr){const v=new Set(tr.deliveries.map(d=>d.shopId));return {visited:tr.deliveries,notVisited:routeShops(tr.routeId).filter(x=>!v.has(x.id))}}
+function progress(tr){const ids=new Set([...routeShops(tr.routeId).map(s=>s.id),...tr.deliveries.map(d=>d.shopId)]);const done=new Set(tr.deliveries.map(d=>d.shopId)).size;return {done,total:ids.size}}
+
+/* ===================== salesman language ===================== */
+const TX={
+en:{app:'Bakery Truck',signIn:'Sign in',yourTruck:'Your truck',enterPin:'Your 4-digit PIN',pickTruck:'Please choose your truck',noTrip:'You have no trip today. Please call admin.',wrongPin:'Phone number or PIN is wrong. Please try again.',yourPhone:'Your phone number',needPhone:'Please enter your 10-digit phone number',trip:"Today's trip",sales:'Sales',cash:'Cash',gpay:'GPay',shopsDone:'Shops done',stock:'Truck stock',toVisit:'Shops to visit',doneShops:'Done shops',allDone:'✔ All shops done',addShop:'Add shop',undo:'Undo',edit:'Edit',lastShop:'Last shop',endDay:'End of day',help:'Help',back:'Back',give:'Give',take:'Take back',left:'Left on truck',prevBal:'Old balance',bill:"Today's bill",due:'Total to collect',recv:'Money received',newBal:'Balance after',mode:'Payment',cashMode:'Cash',saveShop:'Save shop',yesSave:'Yes, save',no:'No',needItem:'Please enter at least one item',saveQ:'Save?',saved:'Saved on phone ✔',bal:'Balance',
+ newShop:'New shop',shopName:'Shop name',area:'Area',owner:'Owner name',phone:'Phone',landmark:'Landmark / address',oldBal:'Old balance ₹',req:'(must)',opt:'(optional)',needName:'Please enter shop name',needArea:'Please enter area',addSave:'Add shop',
+ s1:'Check stock',s2:'Count cash',s3:'Expenses',s4:'Check and send',step:'Step',next:'Next',loaded:'Loaded',given:'Given',expired:'Expired',toWh:'Give all leftover stock to the warehouse tonight.',coins:'Coins total ₹',counted:'Counted',noExp:'No expense',addExp:'Add expense',expTotal:'Total expense',pickReason:'Please choose a reason for each expense',
+ Diesel:'Diesel',Food:'Food',Toll:'Toll',Other:'Other',ok:'✔ All correct. Well done!',short:'You are {x} short. Please count the cash once again.',extra:'{x} extra. Please check once.',countAgain:'Count again',send:'Send to admin',sendQ:"Send today's account to admin? You can't change it after this.",yesSend:'Yes, send',sent:'Sent. Thank you!',sentSub:"Today's account is sent.",waiting:'Admin is checking the cash.',closed:'Admin checked. Day closed.',opening:'Opening cash',cashIn:'Cash collected',expected:'Cash you should have',expenses:'Expenses',credit:'Credit given',undoQ:'Undo {shop}? Items go back on the truck.',yesUndo:'Yes, undo',undone:'Undone',callAdmin:'Call admin',close:'Close',amt:'Amount ₹',shops:'shops',newTag:'new',salesman:'Salesman',driver:'Driver',route:'Route',date:'Date',item:'Item',leftS:'Left',total:'Total',addNew:'Add new shop',removeEntry:'Cancel this shop entry',logout:'Logout',notVisited:'Shops not visited',logoutQ:'Log out from this phone? Saved shops stay safe.',yesLogout:'Yes, log out'},
+ta:{app:'பேக்கரி வண்டி',signIn:'உள்நுழைய',yourTruck:'உங்கள் வண்டி',enterPin:'உங்கள் 4 இலக்க PIN',pickTruck:'உங்கள் வண்டியை தேர்வு செய்யவும்',noTrip:'உங்களுக்கு இன்று பயணம் இல்லை. நிர்வாகியை அழைக்கவும்.',wrongPin:'போன் எண் அல்லது PIN தவறு. மீண்டும் முயற்சிக்கவும்.',yourPhone:'உங்கள் போன் எண்',needPhone:'உங்கள் 10 இலக்க போன் எண் போடவும்',trip:'இன்றைய பயணம்',sales:'விற்பனை',cash:'ரொக்கம்',gpay:'GPay',shopsDone:'முடிந்த கடைகள்',stock:'வண்டி சரக்கு',toVisit:'போக வேண்டிய கடைகள்',doneShops:'முடிந்த கடைகள்',allDone:'✔ எல்லா கடைகளும் முடிந்தது',addShop:'கடை சேர்',undo:'ரத்து',edit:'திருத்து',lastShop:'கடைசி கடை',endDay:'நாள் முடிவு',help:'உதவி',back:'பின்',give:'கொடு',take:'திரும்ப வாங்கு',left:'வண்டியில் உள்ளது',prevBal:'பழைய பாக்கி',bill:'இன்றைய பில்',due:'மொத்தம் வாங்க வேண்டியது',recv:'வாங்கிய பணம்',newBal:'மீதி பாக்கி',mode:'பணம் வகை',cashMode:'ரொக்கம்',saveShop:'கடையை சேமி',yesSave:'ஆம், சேமி',no:'வேண்டாம்',needItem:'குறைந்தது ஒரு பொருள் போடவும்',saveQ:'சேமிக்கவா?',saved:'போனில் சேமிக்கப்பட்டது ✔',bal:'பாக்கி',
+ newShop:'புதிய கடை',shopName:'கடை பெயர்',area:'பகுதி',owner:'உரிமையாளர் பெயர்',phone:'போன்',landmark:'அடையாளம் / முகவரி',oldBal:'பழைய பாக்கி ₹',req:'(கட்டாயம்)',opt:'(விருப்பம்)',needName:'கடை பெயர் போடவும்',needArea:'பகுதி போடவும்',addSave:'கடையை சேர்',
+ s1:'சரக்கு பார்',s2:'பணம் எண்ணு',s3:'செலவு',s4:'சரிபார்த்து அனுப்பு',step:'படி',next:'அடுத்து',loaded:'ஏற்றியது',given:'சேல்ஸ்',expired:'காலாவதி',toWh:'மீதி சரக்கை இன்று இரவு கிடங்கில் கொடுக்கவும்.',coins:'சில்லறை மொத்தம் ₹',counted:'எண்ணிய பணம்',noExp:'செலவு இல்லை',addExp:'செலவு சேர்',expTotal:'மொத்த செலவு',pickReason:'ஒவ்வொரு செலவுக்கும் காரணம் தேர்வு செய்யவும்',
+ Diesel:'டீசல்',Food:'சாப்பாடு',Toll:'டோல்',Other:'மற்றவை',ok:'✔ எல்லாம் சரி. நன்று!',short:'நீங்கள் {x} குறைவு. பணத்தை மீண்டும் எண்ணவும்.',extra:'{x} அதிகம். ஒருமுறை சரிபார்க்கவும்.',countAgain:'மீண்டும் எண்ணு',send:'நிர்வாகிக்கு அனுப்பு',sendQ:'இன்றைய கணக்கை அனுப்பவா? அனுப்பிய பின் மாற்ற முடியாது.',yesSend:'ஆம், அனுப்பு',sent:'அனுப்பப்பட்டது. நன்றி!',sentSub:'இன்றைய கணக்கு அனுப்பப்பட்டது.',waiting:'நிர்வாகி பணத்தை சரிபார்க்கிறார்.',closed:'நிர்வாகி சரிபார்த்தார். நாள் முடிந்தது.',opening:'தொடக்க பணம்',cashIn:'வாங்கிய ரொக்கம்',expected:'கையில் இருக்க வேண்டியது',expenses:'செலவு',credit:'கடன் கொடுத்தது',undoQ:'{shop} ரத்து செய்யவா? சரக்கு வண்டிக்கு திரும்பும்.',yesUndo:'ஆம், ரத்து செய்',undone:'ரத்து செய்யப்பட்டது',callAdmin:'நிர்வாகியை அழைக்க',close:'மூடு',amt:'தொகை ₹',shops:'கடைகள்',newTag:'புதியது',salesman:'விற்பனையாளர்',driver:'ஓட்டுநர்',route:'வழி',date:'தேதி',item:'பொருள்',leftS:'மீதி',total:'மொத்தம்',addNew:'புதிய கடை சேர்',removeEntry:'இந்த கடை பதிவை ரத்து செய்',logout:'வெளியேறு',notVisited:'போகாத கடைகள்',logoutQ:'இந்த போனில் இருந்து வெளியேறவா? சேமித்த கடைகள் பாதுகாப்பாக இருக்கும்.',yesLogout:'ஆம், வெளியேறு'}};
+const t=k=>TX[U.lang][k]??TX.en[k]??k;
+const iname=it=>U.lang==='ta'&&it.ta?it.ta:it.en;
+const iother=it=>U.lang==='ta'?it.en:it.ta;
+const modeName=m=>m==='GPAY'?'GPay':t('cashMode');
+
+const stepper=(key,val,label)=>`<div class="stp"><button type="button" data-a="st" data-k="${key}" data-d="-1" aria-label="${esc(label)} −1">−</button><input data-in="${key}" inputmode="numeric" value="${val}" aria-label="${esc(label)}"><button type="button" data-a="st" data-k="${key}" data-d="1" aria-label="${esc(label)} +1">+</button></div>`;
+const setT=(sel,v)=>{const e=document.querySelector(sel);if(e)e.textContent=v};
+
+/* ===================== ADMIN ===================== */
+const STA={NONE:['No trip','b-NONE'],ON_ROUTE:['On Road','b-ON_ROUTE'],SENT:['Back','b-SENT'],SETTLED:['Closed','b-SETTLED']};
+// Card buttons by status: No trip → Create + Reports · On Road → "Truck on road" + Reports · Back → Close trip only · Closed → Reports only
+function cardActs(id,st){
+  const rep=`<button class="btn" data-a="report" data-id="${id}">📊 Reports</button>`;
+  if(st==='ON_ROUTE')return `<div class="onr">🚚 Truck on road</div>${rep}`;
+  if(st==='SENT')return `<button class="btn ok full" data-a="report" data-id="${id}">✔ Close trip</button>`;
+  if(st==='SETTLED')return rep.replace('class="btn"','class="btn full"');
+  return `<button class="btn" data-a="newTrip" data-id="${id}">➕ Create Trip</button>${rep}`;
+}
+function dash(){
+  return `<div class="ah"><h2>Today's Trucks</h2><button class="btn ghost sp" data-a="manage">⚙️ Manage</button><div class="dt"><span class="live"><i></i>Live</span> ${niceDate(today())}</div></div>
+  <div class="grid">${S.trucks.filter(x=>x.active).map((tk,i)=>{
+    const tr=tripToday(tk.id);const st=tr?tr.status:'NONE';let body;
+    if(!tr)body=`<div class="empty">No trip created for today.<br>Tap <b>Create Trip</b>.</div>`;
+    else{const p=progress(tr);const pct=p.total?Math.round(p.done/p.total*100):0;
+      body=`<div class="stats"><div><small>Sales</small><b>${inr(calc.sales(tr))}</b></div><div><small>Cash collected</small><b>${inr(calc.cashIn(tr))}</b></div></div>
+      <button class="pbtn" data-a="shops" data-id="${tk.id}" aria-label="See visited and not visited shops"><div class="prow"><span>Shops visited</span><b>${p.done} of ${p.total} ›</b></div><div class="bar"><i style="width:${pct}%"></i></div>${p.total-p.done?`<small class="nv">${p.total-p.done} not visited · tap to see</small>`:`<small class="nv ok">All shops visited · tap to see</small>`}</button>
+      <div class="rt">🗺️ Route: ${esc(by(S.routes,tr.routeId)?.name)}</div>${st==='SENT'?`<div class="note">Salesman sent the day. Check the cash, then close the trip.</div>`:''}`}
+    return `<article class="tc${U.flash===tk.id?' fl':''}" style="background:var(--c${i%5})"><div class="th"><h3>🚚 ${esc(tk.no)}</h3><span class="bdg ${STA[st][1]}"><i></i>${STA[st][0]}</span></div>
+    <div class="who">${tr?esc(by(S.drivers,tr.driverId)?.name)+' · '+esc(by(S.salesmen,tr.salesmanId)?.name):'&nbsp;'}</div>${body}
+    <div class="acts">${cardActs(tk.id,st)}</div></article>`}).join('')}</div>`;
+}
+const KINDS={
+  drivers:{t:'Drivers',ic:'👤',one:'Driver',f:[['name','Name',1],['phone','Phone']],m:x=>x.name,sub:x=>x.phone},
+  salesmen:{t:'Salesmen',ic:'🧑‍💼',one:'Salesman',f:[['name','Name',1],['phone','Phone (login)',1],['pin','4-digit PIN',1,'pin']],m:x=>x.name,sub:x=>(x.phone||'')+' · PIN ••••'},
+  trucks:{t:'Trucks',ic:'🚚',one:'Truck',f:[['no','Vehicle number',1]],m:x=>x.no,sub:x=>{const tr=tripToday(x.id);return 'Today: '+(tr?STA[tr.status][0]:'No trip')}},
+  routes:{t:'Routes',ic:'🗺️',one:'Route',f:[['name','Route name',1]],m:x=>x.name,sub:x=>routeShops(x.id).length+' shops: '+routeShops(x.id).map(s=>s.name).join(', ')},
+  shops:{t:'Shops',ic:'🏪',one:'Shop',f:[['name','Shop name',1],['area','Area',1],['routeId','Route',1,'route'],['owner','Owner name'],['phone','Phone'],['landmark','Landmark / address'],['balance','Credit balance ₹',0,'num']],m:x=>x.name,sub:x=>`${x.area} · ${by(S.routes,x.routeId)?.name||'No route'} · Balance ${inr(x.balance)}`},
+  items:{t:'Items',ic:'🍞',one:'Item',f:[['en','English name',1],['ta','Tamil name'],['price','Price ₹',1,'num'],['sort','Sort order',0,'num']],m:x=>x.en,sub:x=>`${x.ta} · ${inr(x.price)}`}
+};
+function manage(){
+  return `<div class="ah"><button class="btn ghost bkb" data-a="home"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Back</button><h2>Manage</h2></div>
+  <div class="tiles">${Object.entries(KINDS).map(([k,K])=>`<button class="tile" data-a="kind" data-k="${k}"><span class="ic">${K.ic}</span><b>${K.t}</b><small>${S[k].filter(x=>x.active).length} active</small></button>`).join('')}</div>`;
+}
+function rows(){
+  const k=U.a.kind,K=KINDS[k],q=U.a.q.trim().toLowerCase();
+  let list=S[k].slice();if(k==='items')list.sort((a,b)=>a.sort-b.sort);
+  if(q)list=list.filter(x=>(K.m(x)+' '+K.sub(x)).toLowerCase().includes(q));
+  if(!list.length)return `<div class="empty">Nothing found.</div>`;
+  return list.map(x=>`<div class="row${x.active?'':' off'}"><button class="main" data-a="edit" data-id="${x.id}">${esc(K.m(x))}${x.isNew?`<span class="tag">New – from salesman</span>`:''}<small>${esc(K.sub(x))}</small></button>
+   <button class="edb" data-a="edit" data-id="${x.id}" aria-label="Edit ${esc(K.m(x))}">✎ Edit</button>
+   <label class="sw" title="Active / Inactive"><input type="checkbox" data-ch="tog" data-id="${x.id}" ${x.active?'checked':''} aria-label="${esc(K.m(x))} active"><span></span></label></div>`).join('');
+}
+function list(){
+  const k=U.a.kind,K=KINDS[k];
+  return `<div class="ah"><button class="btn ghost bkb" data-a="manage"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Back</button><h2>${K.ic} ${K.t}</h2></div><button class="btn" style="width:100%;margin-bottom:12px" data-a="add">＋ Add ${K.one}</button>
+  ${S[k].length>8?`<input class="t srch" type="search" placeholder="Search ${K.t.toLowerCase()}…" data-in="q" value="${esc(U.a.q)}" aria-label="Search">`:''}
+  <div id="rows">${rows()}</div>`;
+}
+const dlg=(title,sub,body,foot)=>`<div class="ov"><div class="dlg" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="dh"><h3>${title}</h3><small>${sub}</small></div><div class="db">${body}</div><div class="df">${foot}</div></div></div>`;
+function tripModal(){
+  const d=U.a.trip,tk=by(S.trucks,d.truckId),items=S.items.filter(i=>i.active).sort((a,b)=>a.sort-b.sort);
+  const sel=(label,key,opts,fmt)=>`<div class="fld"><label for="f-${key}">${label}</label><select class="t" id="f-${key}" data-ch="trip:${key}"><option value="">Choose…</option>${opts.map(o=>`<option value="${o.id}" ${d[key]===o.id?'selected':''}>${esc(fmt(o))}</option>`).join('')}</select></div>`;
+  const lv=sum(items,it=>(d.qty[it.id]||0)*it.price);
+  return dlg(`Create Trip – ${esc(tk.no)}`,niceDate(today()),`<div class="g2">
+    ${sel('🗺️ Route','routeId',S.routes.filter(r=>r.active),r=>`${r.name} (${routeShops(r.id).length} shops)`)}
+    ${sel('Driver','driverId',S.drivers.filter(x=>x.active),x=>x.name)}
+    ${sel('Salesman','salesmanId',S.salesmen.filter(x=>x.active),x=>x.name)}
+    <div class="fld"><label for="f-open">Opening cash for change ₹</label><input class="t" id="f-open" inputmode="numeric" data-in="open" value="${esc(d.opening)}"></div></div>
+    <h4>Items to load</h4>${items.map(it=>`<div class="ir"><div class="nm"><b>${esc(it.en)}</b><small>${esc(it.ta)} · ${inr(it.price)}</small></div>${stepper('load:'+it.id,d.qty[it.id]||0,it.en)}</div>`).join('')}`,
+    `<div class="lv">Load value <b id="lv">${inr(lv)}</b></div>${U.a.err?`<span class="err" role="alert">${esc(U.a.err)}</span>`:''}<button class="btn ghost bkb" data-a="closeM"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Back</button><button class="btn" data-a="saveTrip">✔ Save trip</button>`);
+}
+function notVisitedHtml(tr){const nv=shopSplit(tr).notVisited;
+  return nv.length?`<div class="nvl">${nv.map(x=>`<div class="nvr"><span>🏪 <b>${esc(x.name)}</b><small>${esc(x.area)}${x.phone?' · '+esc(x.phone):''}</small></span><b class="${x.balance?'due':''}">${x.balance?'Bal. '+inr(x.balance):''}</b></div>`).join('')}</div>`:`<div class="res ok">✔ All shops on the route visited</div>`}
+function shopsModal(){
+  const tk=by(S.trucks,U.a.modal.id),tr=tripToday(tk.id),sp=shopSplit(tr);
+  return dlg(`Shops – ${esc(tk.no)}`,`${esc(by(S.routes,tr.routeId)?.name)} · ${sp.visited.length} visited · ${sp.notVisited.length} not visited`,`
+   <h4 class="h-nv">⏳ Not visited (${sp.notVisited.length})</h4>${notVisitedHtml(tr)}
+   <h4 class="h-v">✔ Visited (${sp.visited.length})</h4>${sp.visited.length?`<div class="nvl">${sp.visited.map(d=>{const x=by(S.shops,d.shopId);return `<div class="nvr vis"><span>✔ <b>${esc(x?.name)}</b><small>${hhmm(d.time)} · ${d.mode==='GPAY'?'GPay':'Cash'} ${inr(d.received)} · Bal. ${inr(d.newBal)}</small></span><b>${inr(d.bill)}</b></div>`}).join('')}</div>`:`<div class="empty">No shops visited yet.</div>`}`,
+   `<button class="btn ghost bkb" data-a="closeM"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Back</button>`);
+}
+function reportModal(){
+  const tk=by(S.trucks,U.a.modal.id),tr=tripToday(tk.id);
+  if(!tr)return dlg(`Report – ${esc(tk.no)}`,niceDate(today()),`<div class="empty">No trip for this truck today.</div>`,`<button class="btn ghost bkb" data-a="closeM"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Back</button>`);
+  const st=tr.settlement,load=tr.load.slice().sort(itemSort);
+  const rd=x=>x===0?`<div class="res ok">✔ Cash tallies</div>`:x<0?`<div class="res sh">Shortage ${inr(-x)}</div>`:`<div class="res ex">Excess ${inr(x)}</div>`;
+  return dlg(`Report – ${esc(tk.no)}`,`${niceDate(today())} · ${esc(by(S.routes,tr.routeId)?.name)} · ${esc(by(S.drivers,tr.driverId)?.name)} · ${esc(by(S.salesmen,tr.salesmanId)?.name)} · <b>${STA[tr.status][0]}</b>`,`
+   <h4>Items</h4><div class="scroll"><table><thead><tr><th>Item</th><th class="n">எடுத்தது</th><th class="n">சேல்ஸ்</th><th class="n">ரிட்டன்</th><th class="n">மீதி</th></tr></thead><tbody>
+   ${load.map(l=>{const it=by(S.items,l.itemId);return `<tr><td>${esc(it.en)}</td><td class="n">${l.qty}</td><td class="n">${calc.given(tr,l.itemId)}</td><td class="n">${calc.back(tr,l.itemId)}</td><td class="n"><b>${calc.left(tr,l.itemId)}</b></td></tr>`}).join('')}
+   </tbody></table></div>
+   <h4>Money</h4><div class="kv"><span>Load value</span><b>${inr(calc.loadValue(tr))}</b><span>Sales (net bills)</span><b>${inr(calc.sales(tr))}</b><span>Opening cash</span><b>${inr(tr.openingCash)}</b><span>Cash collected</span><b>${inr(calc.cashIn(tr))}</b><span>GPay collected</span><b>${inr(calc.gpayIn(tr))}</b><span>Credit added to shops</span><b>${inr(calc.creditAdded(tr))}</b><span>Expected cash</span><b>${inr(calc.expectedCash(tr))}</b>
+   ${st?`<span>Counted cash</span><b>${inr(st.counted)}</b><span>Expenses (${st.expenses.map(e=>esc(e.tag)+' '+inr(e.amt)).join(', ')||'none'})</span><b>${inr(st.expTotal)}</b>`:''}</div>
+   ${st?rd(st.diff):`<p class="rt">Cash result shows after the salesman sends end of day.</p>`}
+   <h4 class="h-v">✔ Visited (${tr.deliveries.length})</h4>${tr.deliveries.length?`<div class="scroll"><table><thead><tr><th>Shop</th><th class="n">Bill</th><th class="n">Paid</th><th>Mode</th><th class="n">Bal.</th></tr></thead><tbody>
+   ${tr.deliveries.map(d=>`<tr><td>${esc(by(S.shops,d.shopId)?.name)}</td><td class="n">${inr(d.bill)}</td><td class="n">${inr(d.received)}</td><td>${d.mode==='GPAY'?'GPay':'Cash'}</td><td class="n">${inr(d.newBal)}</td></tr>`).join('')}</tbody></table></div>`:`<div class="empty">No shops visited yet.</div>`}
+   <h4 class="h-nv">⏳ Not visited (${shopSplit(tr).notVisited.length})</h4>${notVisitedHtml(tr)}
+   <p class="rt">Date picker, PDF export and week/month views come in Phase 2.</p>`,
+   `${tr.status==='SENT'?`<button class="btn ok" data-a="settle" data-id="${tr.id}">✔ Cash received – close trip</button>`:''}<button class="btn ghost bkb" data-a="closeM"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Back</button>`);
+}
+function editModal(){
+  const {kind,id}=U.a.modal,K=KINDS[kind],f=U.a.form;
+  const fields=K.f.map(([k,label,req,type])=>{
+    if(type==='route')return `<div class="fld"><label for="e-${k}">${label}${req?' *':''}</label><select class="t" id="e-${k}" data-ch="form:${k}"><option value="">Choose…</option>${S.routes.filter(r=>r.active||r.id===f[k]).map(r=>`<option value="${r.id}" ${f[k]===r.id?'selected':''}>${esc(r.name)}</option>`).join('')}</select></div>`;
+    return `<div class="fld"><label for="e-${k}">${label}${req?' *':''}</label><input class="t" id="e-${k}" data-in="form:${k}" value="${esc(f[k])}" ${type==='num'||type==='pin'?'inputmode="numeric"':''} ${type==='pin'?'maxlength="4"':''}></div>`}).join('');
+  let extra='';
+  if(kind==='routes')extra=`<h4>Shops on this route</h4>${S.shops.filter(s=>s.active).map(s=>`<label class="chk"><input type="checkbox" data-ch="rs" data-id="${s.id}" ${f.shopIds.includes(s.id)?'checked':''}><span>${esc(s.name)} <small>· ${esc(s.area)}${s.routeId&&s.routeId!==id&&!f.shopIds.includes(s.id)?' · now on '+esc(by(S.routes,s.routeId)?.name):''}</small></span></label>`).join('')}`;
+  if(kind==='items'&&id)extra=`<p class="warn">A new price applies to trips created from today. Old trips keep their price.</p>`;
+  if(kind==='shops'&&f.isNew)extra=`<p class="warn">Added by a salesman on the road. Saving marks it as checked.</p>`;
+  return dlg(`${id?'Edit':'Add'} ${K.one}`,'Fields with * are required',`<div class="g2">${fields}</div>${extra}`,
+   `${U.a.err?`<span class="err" role="alert">${esc(U.a.err)}</span>`:''}<button class="btn ghost bkb" data-a="closeM"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Back</button><button class="btn" data-a="saveForm">✔ Save</button>`);
+}
+function renderA(){
+  const adm=document.getElementById('adm'),aov=document.getElementById('aov');
+  const sc=adm.scrollTop,db=aov.querySelector('.db'),dsc=db?db.scrollTop:0;
+  const a=U.a;adm.innerHTML=a.view==='dash'?dash():a.view==='manage'?manage():list();
+  aov.innerHTML=!a.modal?'':a.modal.type==='trip'?tripModal():a.modal.type==='report'?reportModal():a.modal.type==='shops'?shopsModal():editModal();
+  if(a.toast)aov.insertAdjacentHTML('beforeend',`<div class="toast" role="status">${esc(a.toast)}</div>`);
+  adm.scrollTop=sc;const nd=aov.querySelector('.db');if(nd)nd.scrollTop=dsc;
+}
+
+/* ===================== SALESMAN ===================== */
+const curTrip=()=>{const tr=U.s.tripId&&by(S.trips,U.s.tripId);return tr&&tr.date===today()?tr:null};
+const hdr=(title,sub,back,lang)=>`<div class="shd"><div class="bls">ஸ்ரீ ராஜாசுவாமி துணை</div>${back?`<button class="bk" data-a="s:back" aria-label="${t('back')}"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>${t('back')}</button>`:''}<b>${title}<small>${sub}</small></b>${lang?`<button class="ib" data-a="s:lang" aria-label="Language">${U.lang==='ta'?'EN':'த'}</button>`:''}${U.s.tripId?`<button class="lo" data-a="s:logout" aria-label="${t('logout')}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 3v8M6.3 7.3a8 8 0 1 0 11.4 0" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>${t('logout')}</button>`:''}</div>`;
+function vLogin(){
+  const s=U.s;
+  return hdr('🍞 '+t('app'),t('signIn'),false,true)+`<div class="sb"><h3><label for="lphone">📱 ${t('yourPhone')}</label></h3><input class="bigin" id="lphone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="17" placeholder="98402 22001" data-in="lphone" value="${esc(s.phone||'')}">
+  <h3>🔒 ${t('enterPin')}</h3><div class="pin" aria-label="PIN">${[0,1,2,3].map(i=>`<i>${s.pin[i]?'●':''}</i>`).join('')}</div>
+  ${s.err?`<p class="err" role="alert">${esc(s.err)}</p>`:''}
+  <div class="kp">${['1','2','3','4','5','6','7','8','9','⌫','0','✔'].map(k=>`<button data-a="s:key" data-k="${k}" class="${k==='✔'?'go':''}" aria-label="${k==='⌫'?'Delete':k==='✔'?t('signIn'):k}">${k}</button>`).join('')}</div></div>`;
+}
+function vHome(tr){
+  const tk=by(S.trucks,tr.truckId),sm=by(S.salesmen,tr.salesmanId),p=progress(tr);
+  const dmap={};tr.deliveries.forEach(d=>dmap[d.shopId]=d);
+  const pend=routeShops(tr.routeId).filter(x=>!dmap[x.id]);const last=tr.deliveries[tr.deliveries.length-1];
+  return hdr('🚚 '+esc(tk.no),t('trip'))+`<div class="sb">
+  <div class="info"><span>${t('salesman')}</span><b>${esc(sm.name)}</b><span>${t('driver')}</span><b>${esc(by(S.drivers,tr.driverId)?.name)}</b><span>${t('route')}</span><b>${esc(by(S.routes,tr.routeId)?.name)}</b><span>${t('date')}</span><b>${niceDate(today())}</b></div>
+  <div class="sst"><div><small>${t('sales')}</small><b>${inr(calc.sales(tr))}</b></div><div><small>${t('cash')}</small><b>${inr(calc.cashIn(tr))}</b></div><div><small>${t('gpay')}</small><b>${inr(calc.gpayIn(tr))}</b></div><div><small>${t('shopsDone')}</small><b>${p.done} / ${p.total}</b></div></div>
+  <button class="wide-btn" data-a="s:stock">📦 ${t('stock')}</button>
+  <h3>${t('toVisit')}</h3>
+  ${pend.length?pend.map(x=>`<button class="shop" data-a="s:shop" data-id="${x.id}"><span><b>🏪 ${esc(x.name)}${x.isNew?` <span class="tag">${t('newTag')}</span>`:''}</b><small>${esc(x.area)}${x.balance?` · <span class="due">${t('bal')} ${inr(x.balance)}</span>`:''}</small></span><span class="go">→</span></button>`).join(''):`<div class="alldone">${t('allDone')}</div>`}
+  <div style="text-align:right"><button class="addsm" data-a="s:addshop">🏪 + ${t('addNew')}</button></div>
+  ${tr.deliveries.length?`<h3>${t('doneShops')}</h3>
+   ${tr.deliveries.slice().reverse().map(d=>`<div class="shop done"><span class="ck">✔</span><span><b>${esc(by(S.shops,d.shopId)?.name)}</b><small>${inr(d.bill)} · ${modeName(d.mode)} ${inr(d.received)} · ${t('bal')} ${inr(d.newBal)}</small></span><button class="eb" data-a="s:edit" data-id="${d.id}" aria-label="${t('edit')}">✎ ${t('edit')}</button></div>`).join('')}`:''}
+  </div><div class="sbar"><button class="big" data-a="s:eod">🌙 ${t('endDay')}</button></div>`;
+}
+const draftLines=(tr,d)=>tr.load.map(l=>({itemId:l.itemId,price:l.price,give:d.lines[l.itemId]?.give||0,back:d.lines[l.itemId]?.back||0})).filter(x=>x.give||x.back);
+function shopNums(tr){const d=U.s.draft,shop=by(S.shops,U.s.shopId),bill=calc.bill(draftLines(tr,d)),rec=int(d.received);return {shop,bill,prev:shop.balance,due:shop.balance+bill,rec,nb:calc.newBalance(shop.balance,bill,rec)}}
+function vShop(tr){
+  const d=U.s.draft,n=shopNums(tr);
+  return hdr('🏪 '+esc(n.shop.name),esc(n.shop.area),true)+`<div class="sb">
+  ${tr.load.slice().sort(itemSort).map(l=>{const it=by(S.items,l.itemId),g=d.lines[l.itemId]?.give||0,b=d.lines[l.itemId]?.back||0;
+    return `<div class="it"><div class="nm"><b>${esc(iname(it))}</b><small>${esc(iother(it))} · ${inr(l.price)}</small></div><div class="lf">${t('left')}: <b id="lf-${l.itemId}">${calc.left(tr,l.itemId)-g}</b></div>
+    <div class="two"><div><label>${t('give')}</label>${stepper('give:'+l.itemId,g,t('give')+' '+iname(it))}</div><div><label>${t('take')}</label>${stepper('back:'+l.itemId,b,t('take')+' '+iname(it))}</div></div></div>`}).join('')}
+  <div class="sum"><div><span>${t('prevBal')}</span><b>${inr(n.prev)}</b></div><div><span>${t('bill')}</span><b id="sbill">${inr(n.bill)}</b></div><div class="tot"><span>${t('due')}</span><b id="sdue">${inr(n.due)}</b></div></div>
+  <h3>${t('mode')}</h3><div class="pay"><button class="${d.mode==='CASH'?'on':''}" data-a="s:mode" data-m="CASH">💵 ${t('cashMode')}</button><button class="${d.mode==='GPAY'?'on':''}" data-a="s:mode" data-m="GPAY">📱 GPay</button></div>
+  <h3><label for="recv">${t('recv')} ₹</label></h3><input class="bigin" id="recv" inputmode="numeric" data-in="recv" placeholder="0" value="${esc(d.received)}">
+  <div class="sum"><div class="tot"><span>${t('newBal')}</span><b id="snb">${inr(n.nb)}</b></div></div>
+  ${U.s.err?`<p class="err" role="alert">${esc(U.s.err)}</p>`:''}
+  ${U.s.editing?`<button class="rmv" data-a="s:remove">↶ ${t('removeEntry')}</button>`:''}
+  </div><div class="sbar"><button class="big" data-a="s:saveShop">✔ ${t('saveShop')}</button></div>`;
+}
+function vAddShop(){
+  const f=U.s.nf;const fld=(k,label,req,num)=>`<div class="fld"><label for="n-${k}">${label} <small>${req?t('req'):t('opt')}</small></label><input class="t" id="n-${k}" data-in="nf:${k}" value="${esc(f[k])}" ${num?'inputmode="numeric"':''}></div>`;
+  return hdr('➕ '+t('newShop'),esc(by(S.routes,curTrip().routeId)?.name),true)+`<div class="sb">
+  ${fld('name',t('shopName'),1)}${fld('area',t('area'),1)}${fld('owner',t('owner'))}${fld('phone',t('phone'),0,1)}${fld('landmark',t('landmark'))}${fld('balance',t('oldBal'),0,1)}
+  ${U.s.err?`<p class="err" role="alert">${esc(U.s.err)}</p>`:''}</div><div class="sbar"><button class="big" data-a="s:saveNew">✔ ${t('addSave')}</button></div>`;
+}
+const stockList=tr=>`<table class="stbl"><thead><tr><th>${t('item')}</th><th class="n">${t('loaded')}</th><th class="n">${t('given')}</th><th class="n">${t('expired')}</th><th class="n">${t('leftS')}</th></tr></thead><tbody>${tr.load.slice().sort(itemSort).map(l=>{const it=by(S.items,l.itemId);return `<tr><td>${esc(iname(it))}</td><td class="n">${l.qty}</td><td class="n">${calc.given(tr,l.itemId)}</td><td class="n">${calc.back(tr,l.itemId)}</td><td class="n lft">${calc.left(tr,l.itemId)}</td></tr>`}).join('')}</tbody><tfoot><tr><td>${t('total')}</td><td class="n">${sum(tr.load,l=>l.qty)}</td><td class="n">${sum(tr.load,l=>calc.given(tr,l.itemId))}</td><td class="n">${sum(tr.load,l=>calc.back(tr,l.itemId))}</td><td class="n lft">${sum(tr.load,l=>calc.left(tr,l.itemId))}</td></tr></tfoot></table>`;
+const vStock=tr=>hdr('📦 '+t('stock'),esc(by(S.trucks,tr.truckId).no),true)+`<div class="sb">${stockList(tr)}</div>`;
+function eodNums(tr){const e=U.s.eod,counted=calc.counted(e.denoms,int(e.coins)),exp=sum(e.exp,x=>int(x.amt)),expected=calc.expectedCash(tr);return {counted,exp,expected,diff:calc.difference(counted,exp,expected)}}
+function vEod(tr){
+  const e=U.s.eod,n=eodNums(tr),titles=[t('s1'),t('s2'),t('s3'),t('s4')];let body;
+  if(e.step===1)body=`<p class="warn">📦 ${t('toWh')}</p>${stockList(tr)}`;
+  if(e.step===2)body=DENOMS.map(v=>`<div class="den"><span class="v">₹${v}</span>${stepper('den:'+v,e.denoms[v]||0,'₹'+v)}<span class="lt" id="dt-${v}">${inr(v*(e.denoms[v]||0))}</span></div>`).join('')+
+    `<div class="fld" style="margin-top:12px"><label for="coins">🪙 ${t('coins')}</label><input class="t" id="coins" inputmode="numeric" data-in="coins" placeholder="0" value="${esc(e.coins)}"></div><div class="cbox"><span>${t('counted')}</span><span id="cnt">${inr(n.counted)}</span></div>`;
+  if(e.step===3)body=`<div class="chips" style="margin:0 0 12px"><button class="chip" data-a="s:noexp">🚫 ${t('noExp')}</button><button class="chip" data-a="s:addexp">➕ ${t('addExp')}</button></div>`+
+    e.exp.map((x,i)=>`<div class="exp"><div class="top"><input class="t" inputmode="numeric" data-in="exp:${i}" placeholder="${t('amt')}" value="${esc(x.amt)}" aria-label="${t('amt')}"><button class="x" data-a="s:delexp" data-i="${i}" aria-label="Remove">✕</button></div><div class="chips">${TAGS.map(g=>`<button class="chip ${x.tag===g?'on':''}" data-a="s:tag" data-i="${i}" data-g="${g}">${t(g)}</button>`).join('')}</div></div>`).join('')+
+    `<div class="cbox"><span>${t('expTotal')}</span><span id="ext">${inr(n.exp)}</span></div>`;
+  if(e.step===4){const nv=shopSplit(tr).notVisited;const nvh=nv.length?`<div class="nvbox"><b>⏳ ${t('notVisited')} (${nv.length})</b>${nv.map(x=>`<div>🏪 ${esc(x.name)} <small>· ${esc(x.area)}</small></div>`).join('')}</div>`:`<div class="nvbox ok"><b>✔ ${t('allDone')}</b></div>`;const m=n.diff===0?`<div class="msg ok">${t('ok')}</div>`:n.diff<0?`<div class="msg sh">${t('short').replace('{x}',inr(-n.diff))}</div>`:`<div class="msg ex">${t('extra').replace('{x}',inr(n.diff))}</div>`;
+    body=m+(n.diff?`<button class="wide-btn" data-a="s:again">🔁 ${t('countAgain')}</button>`:'')+`<div class="sum"><div><span>${t('opening')}</span><b>${inr(tr.openingCash)}</b></div><div><span>${t('cashIn')}</span><b>${inr(calc.cashIn(tr))}</b></div><div class="tot"><span>${t('expected')}</span><b>${inr(n.expected)}</b></div></div>
+    ${nvh}<div class="sum"><div><span>${t('counted')}</span><b>${inr(n.counted)}</b></div><div><span>${t('expenses')}</span><b>${inr(n.exp)}</b></div><div><span>GPay</span><b>${inr(calc.gpayIn(tr))}</b></div><div><span>${t('credit')}</span><b>${inr(calc.creditAdded(tr))}</b></div></div>`}
+  return hdr('🌙 '+t('endDay'),esc(by(S.trucks,tr.truckId).no))+`<div class="sb"><div class="dots">${[1,2,3,4].map(i=>`<i class="${i<=e.step?'on':''}"></i>`).join('')}<span>${t('step')} ${e.step}/4 · ${titles[e.step-1]}</span></div>${body}
+  ${U.s.err?`<p class="err" role="alert">${esc(U.s.err)}</p>`:''}</div>
+  <div class="sbar"><button class="big ghost" data-a="s:eback">← ${t('back')}</button>${e.step<4?`<button class="big" data-a="s:enext">${t('next')} →</button>`:`<button class="big ok" data-a="s:send">✔ ${t('send')}</button>`}</div>`;
+}
+function vDone(tr){
+  const st=tr.settlement;
+  return hdr('🚚 '+esc(by(S.trucks,tr.truckId).no),niceDate(today()))+`<div class="sb"><div class="fin"><div class="ic">✅</div><h2>${t('sent')}</h2><p>${t('sentSub')}</p>
+  <p class="${tr.status==='SETTLED'?'':'note'}"><b>${tr.status==='SETTLED'?'🔒 '+t('closed'):'⏳ '+t('waiting')}</b></p></div>
+  ${st?`<div class="sum"><div><span>${t('counted')}</span><b>${inr(st.counted)}</b></div><div><span>${t('expenses')}</span><b>${inr(st.expTotal)}</b></div><div><span>${t('sales')}</span><b>${inr(calc.sales(tr))}</b></div></div>`:''}</div>`;
+}
+function renderS(){
+  const ph=document.getElementById('ph'),s=U.s,tr=curTrip();
+  if(!tr&&s.view!=='login'){Object.assign(s,freshS())}
+  if(tr&&tr.status!=='ON_ROUTE')s.view='done';
+  const prevB=ph.querySelector('.sb'),keep=ph.dataset.v===s.view+(s.eod?.step||'')&&prevB?prevB.scrollTop:0;
+  let h;
+  switch(s.view){case 'home':h=vHome(tr);break;case 'shop':h=vShop(tr);break;case 'addshop':h=vAddShop();break;case 'stock':h=vStock(tr);break;case 'eod':h=vEod(tr);break;case 'done':h=vDone(tr);break;default:h=vLogin()}
+  if(s.ask)h+=`<div class="sov"><div class="sdlg" role="alertdialog" aria-modal="true"><p>${esc(s.ask.text)}</p><div class="btns"><button class="big ${s.ask.ok?'ok':''}" data-a="s:yes">✔ ${esc(s.ask.yes)}</button><button class="big ghost" data-a="s:no">✕ ${t('no')}</button></div></div></div>`;
+  if(s.help)h+=`<div class="sov"><div class="sdlg" role="dialog" aria-modal="true"><p>📞 ${t('callAdmin')}<br><a href="tel:+91${ADMIN_PHONE.replace(/\s/g,'')}" style="color:var(--br);font-size:28px">${ADMIN_PHONE}</a></p><div class="btns"><button class="big ghost" data-a="s:helpx">${t('close')}</button></div></div></div>`;
+  if(s.toast)h+=`<div class="toast" role="status">${esc(s.toast)}</div>`;
+  ph.innerHTML=h;ph.dataset.v=s.view+(s.eod?.step||'');
+  const nb=ph.querySelector('.sb');if(nb&&keep)nb.scrollTop=keep;
+}
+
+/* ===================== actions ===================== */
+let tA,tS;
+function toastA(m){U.a.toast=m;clearTimeout(tA);tA=setTimeout(()=>{U.a.toast=null;renderA()},2200)}
+function toastS(m){U.s.toast=m;clearTimeout(tS);tS=setTimeout(()=>{U.s.toast=null;renderS()},1800)}
+function renderAll(){renderA();renderS();save();document.getElementById('app').className=U.mode;document.querySelectorAll('[data-a=mode]').forEach(b=>b.classList.toggle('on',b.dataset.m===U.mode))}
+function flash(id){U.flash=id;setTimeout(()=>{U.flash=null},1400)}
+
+function setVal(key,v){
+  const [k,id]=key.split(':');const s=U.s;
+  if(k==='give'||k==='back'){const tr=curTrip();s.draft.lines[id]=s.draft.lines[id]||{give:0,back:0};if(k==='give')v=Math.min(v,calc.left(tr,id));s.draft.lines[id][k]=v}
+  else if(k==='load')U.a.trip.qty[id]=v;
+  else if(k==='den')s.eod.denoms[id]=v;
+  return v;
+}
+function live(){
+  const s=U.s,tr=curTrip();
+  if(U.a.modal?.type==='trip'){const d=U.a.trip;setT('#lv',inr(sum(S.items,it=>(d.qty[it.id]||0)*it.price)))}
+  if(!tr)return;
+  if(s.view==='shop'&&s.draft){const n=shopNums(tr);setT('#sbill',inr(n.bill));setT('#sdue',inr(n.due));setT('#snb',inr(n.nb));tr.load.forEach(l=>setT('#lf-'+l.itemId,calc.left(tr,l.itemId)-(s.draft.lines[l.itemId]?.give||0)))}
+  if(s.view==='eod'&&s.eod){const n=eodNums(tr);DENOMS.forEach(v=>setT('#dt-'+v,inr(v*(s.eod.denoms[v]||0))));setT('#cnt',inr(n.counted));setT('#ext',inr(n.exp))}
+  saveU();
+}
+function tryLogin(){
+  const s=U.s;
+  const digits=x=>String(x||'').replace(/\D/g,'').slice(-10);
+  if(digits(s.phone).length<10){s.err=t('needPhone');s.pin='';return}
+  const sm=S.salesmen.find(x=>x.active&&digits(x.phone)===digits(s.phone));
+  if(!sm||sm.pin!==s.pin){s.err=t('wrongPin');s.pin='';return}
+  const mine=S.trips.filter(x=>x.date===today()&&x.salesmanId===sm.id),tr=mine.find(isOpen)||mine.pop();
+  if(!tr){s.err=t('noTrip');s.pin='';return}
+  s.tripId=tr.id;s.err='';s.pin='';s.view=tr.status==='ON_ROUTE'?'home':'done';
+}
+function undoLast(tr){const d=tr.deliveries.pop();if(d){const sh=by(S.shops,d.shopId);sh.balance=d.prevBal}return d}
+
+const A={
+  mode:b=>{U.mode=b.dataset.m},
+  reset:()=>{S=seed();U.a=freshA();U.s=freshS();U.lang='ta'},
+  logout:()=>{U.s=freshS()},
+  home:()=>{U.a.view='dash'},manage:()=>{U.a.view='manage';U.a.q=''},
+  kind:b=>{U.a.view='list';U.a.kind=b.dataset.k;U.a.q=''},
+  closeM:()=>{U.a.modal=null;U.a.err=''},
+  newTrip:b=>{const id=b.dataset.id;if(tripToday(id))return;
+    const last=S.trips.filter(x=>x.truckId===id).pop();
+    U.a.trip={truckId:id,routeId:last?.routeId||'',driverId:last?.driverId||'',salesmanId:last?.salesmanId||'',opening:'500',qty:{}};U.a.err='';U.a.modal={type:'trip'}},
+  saveTrip:()=>{const d=U.a.trip;
+    const err=!d.routeId?'Choose a route.':!d.driverId?'Choose a driver.':!d.salesmanId?'Choose a salesman.':!Object.values(d.qty).some(q=>q>0)?'Enter at least one item.':
+      S.trips.some(x=>x.date===today()&&x.salesmanId===d.salesmanId)?'This salesman already has a trip today.':S.trips.some(x=>x.date===today()&&x.driverId===d.driverId)?'This driver already has a trip today.':'';
+    if(err){U.a.err=err;return}
+    mkTrip(S,{truckId:d.truckId,routeId:d.routeId,driverId:d.driverId,salesmanId:d.salesmanId,openingCash:int(d.opening),qty:d.qty});
+    U.a.modal=null;U.a.err='';flash(d.truckId);toastA('Trip saved. Truck is on the road.')},
+  shops:b=>{U.a.modal={type:'shops',id:b.dataset.id}},
+  report:b=>{U.a.modal={type:'report',id:b.dataset.id}},
+  settle:b=>{const tr=by(S.trips,b.dataset.id);tr.status='SETTLED';tr.settledAt=Date.now();U.a.modal=null;flash(tr.truckId);toastA('Trip closed and locked.')},
+  add:()=>{const k=U.a.kind;const f={};KINDS[k].f.forEach(([x])=>f[x]='');if(k==='routes')f.shopIds=[];if(k==='items')f.sort=String(S.items.length+1);U.a.form=f;U.a.err='';U.a.modal={type:'edit',kind:k,id:null}},
+  edit:b=>{const k=U.a.kind,x=by(S[k],b.dataset.id);const f={...x};KINDS[k].f.forEach(([key])=>f[key]=String(x[key]??''));if(k==='routes')f.shopIds=S.shops.filter(s=>s.routeId===x.id).map(s=>s.id);U.a.form=f;U.a.err='';U.a.modal={type:'edit',kind:k,id:x.id}},
+  saveForm:()=>{const {kind,id}=U.a.modal,K=KINDS[kind],f=U.a.form;
+    for(const [k,label,req,type] of K.f){if(req&&!String(f[k]).trim()){U.a.err=label+' is required.';return}if(type==='pin'&&!/^\d{4}$/.test(f[k])){U.a.err='PIN must be 4 digits.';return}}
+    if(kind==='trucks'&&S.trucks.some(x=>x.id!==id&&x.no.trim().toLowerCase()===f.no.trim().toLowerCase())){U.a.err='This vehicle number already exists.';return}
+    if(kind==='salesmen'){const dg=x=>String(x||'').replace(/\D/g,'').slice(-10);if(dg(f.phone).length<10){U.a.err='Salesman phone must be 10 digits (used to log in).';return}if(S.salesmen.some(x=>x.id!==id&&dg(x.phone)===dg(f.phone))){U.a.err='Another salesman has this phone.';return}}
+    const rec=id?by(S[kind],id):{id:uid(kind[0]),active:true};
+    K.f.forEach(([k,,,type])=>rec[k]=type==='num'?int(f[k]):String(f[k]).trim());
+    if(kind==='shops')rec.isNew=false;
+    if(kind==='routes'){S.shops.forEach(s=>{if(f.shopIds.includes(s.id))s.routeId=rec.id;else if(s.routeId===rec.id)s.routeId=''})}
+    if(!id)S[kind].push(rec);U.a.modal=null;U.a.err='';toastA('Saved.')},
+  st:b=>{const key=b.dataset.k,inp=b.parentElement.querySelector('input');let v=Math.max(0,int(inp.value)+int(b.dataset.d)*(b.dataset.d.startsWith('-')?-1:1));
+    inp.value=setVal(key,v);live();return 'norender'},
+
+  's:lang':()=>{U.lang=U.lang==='ta'?'en':'ta'},
+  's:help':()=>{U.s.help=true},'s:helpx':()=>{U.s.help=false},
+  
+  's:key':b=>{const s=U.s,k=b.dataset.k;s.err='';if(k==='⌫')s.pin=s.pin.slice(0,-1);else if(k==='✔')tryLogin();else if(s.pin.length<4){s.pin+=k;if(s.pin.length===4)tryLogin()}},
+  's:back':()=>{const s=U.s;if(s.view==='shop'&&s.editing){const tr=curTrip(),{d,idx}=s.editing;tr.deliveries.splice(idx,0,d);by(S.shops,d.shopId).balance=d.newBal;s.editing=null}
+    s.view='home';s.err='';s.draft=null},
+  's:shop':b=>{const s=U.s;if(!(s.draft&&s.shopId===b.dataset.id))s.draft={lines:{},mode:'CASH',received:''};s.shopId=b.dataset.id;s.err='';s.view='shop'},
+  's:mode':b=>{U.s.draft.mode=b.dataset.m},
+  's:saveShop':()=>{const s=U.s,tr=curTrip();if(!draftLines(tr,s.draft).length){s.err=t('needItem');return}s.err='';const n=shopNums(tr);
+    s.ask={act:'commit',yes:t('yesSave'),ok:1,text:`${t('bill')} ${inr(n.bill)} · ${modeName(s.draft.mode)} ${inr(n.rec)} · ${t('newBal')} ${inr(n.nb)}. ${t('saveQ')}`}},
+  's:addshop':()=>{U.s.nf={name:'',area:'',owner:'',phone:'',landmark:'',balance:''};U.s.err='';U.s.view='addshop'},
+  's:saveNew':()=>{const s=U.s,f=s.nf,tr=curTrip();if(!f.name.trim()){s.err=t('needName');return}if(!f.area.trim()){s.err=t('needArea');return}
+    const sh={id:uid('sh'),name:f.name.trim(),area:f.area.trim(),owner:f.owner.trim(),phone:f.phone.trim(),landmark:f.landmark.trim(),balance:int(f.balance),routeId:tr.routeId,active:true,isNew:true};
+    S.shops.push(sh);s.nf=null;s.err='';s.shopId=sh.id;s.draft={lines:{},mode:'CASH',received:''};s.view='shop';flash(tr.truckId);toastS(t('saved'))},
+  's:stock':()=>{U.s.view='stock'},
+  's:remove':()=>{U.s.ask={act:'remove',yes:t('yesUndo'),text:t('undoQ').replace('{shop}',by(S.shops,U.s.shopId)?.name)}},
+  's:edit':b=>{const s=U.s,tr=curTrip(),idx=tr.deliveries.findIndex(x=>x.id===b.dataset.id);if(idx<0)return;const d=tr.deliveries.splice(idx,1)[0];by(S.shops,d.shopId).balance=d.prevBal;s.editing={d,idx};s.shopId=d.shopId;
+    s.draft={lines:Object.fromEntries(d.lines.map(l=>[l.itemId,{give:l.give,back:l.back}])),mode:d.mode,received:String(d.received)};s.view='shop';s.err=''},
+  's:eod':()=>{U.s.eod=U.s.eod||{step:1,denoms:{},coins:'',exp:[]};U.s.view='eod';U.s.err=''},
+  's:eback':()=>{const e=U.s.eod;U.s.err='';if(e.step>1)e.step--;else U.s.view='home'},
+  's:enext':()=>{const e=U.s.eod;if(e.step===3&&e.exp.some(x=>int(x.amt)>0&&!x.tag)){U.s.err=t('pickReason');return}U.s.err='';e.step++},
+  's:again':()=>{U.s.eod.step=2},
+  's:noexp':()=>{U.s.eod.exp=[]},'s:addexp':()=>{U.s.eod.exp.push({amt:'',tag:''})},
+  's:delexp':b=>{U.s.eod.exp.splice(+b.dataset.i,1)},
+  's:tag':b=>{U.s.eod.exp[+b.dataset.i].tag=b.dataset.g;U.s.err=''},
+  's:logout':()=>{U.s.ask={act:'logout',yes:t('yesLogout'),text:t('logoutQ')}},
+  's:send':()=>{U.s.ask={act:'send',yes:t('yesSend'),ok:1,text:t('sendQ')}},
+  's:no':()=>{U.s.ask=null},
+  's:yes':()=>{const s=U.s,tr=curTrip(),act=s.ask.act;s.ask=null;
+    if(act==='commit'){const nd=deliver(S,tr,s.shopId,draftLines(tr,s.draft),s.draft.mode,int(s.draft.received));if(s.editing){tr.deliveries.pop();tr.deliveries.splice(s.editing.idx,0,nd)}s.draft=null;s.editing=null;s.view='home';flash(tr.truckId);toastS(t('saved'))}
+    if(act==='logout'){const lang=U.lang;U.s=freshS();U.lang=lang;return}
+    if(act==='remove'){s.editing=null;s.draft=null;s.view='home';flash(tr.truckId);toastS(t('undone'))}
+    if(act==='send'){const e=s.eod,n=eodNums(tr);tr.settlement={denoms:{...e.denoms},coins:int(e.coins),expenses:e.exp.filter(x=>int(x.amt)>0).map(x=>({amt:int(x.amt),tag:x.tag})),expected:n.expected,counted:n.counted,expTotal:n.exp,diff:n.diff,sentAt:Date.now()};
+      tr.status='SENT';s.eod=null;s.view='done';flash(tr.truckId)}}
+};
+
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const f=A[b.dataset.a];if(!f)return;if(f(b)!=='norender')renderAll()});
+document.addEventListener('input',e=>{const el=e.target,k=el.dataset.in;if(!k)return;const [p,id]=k.split(':');
+  if(p==='q'){U.a.q=el.value;document.getElementById('rows').innerHTML=rows();return}
+  if(p==='form'){U.a.form[id]=el.value;return}
+  if(p==='open'){U.a.trip.opening=el.value.replace(/\D/g,'');return}
+  if(p==='lphone'){U.s.phone=el.value;U.s.err='';saveU();return}
+  if(p==='nf'){U.s.nf[id]=el.value;saveU();return}
+  if(p==='recv'){U.s.draft.received=el.value.replace(/\D/g,'');live();return}
+  if(p==='coins'){U.s.eod.coins=el.value.replace(/\D/g,'');live();return}
+  if(p==='exp'){U.s.eod.exp[+id].amt=el.value.replace(/\D/g,'');live();return}
+  const v=setVal(k,int(el.value));if(el.value!==''&&String(v)!==el.value)el.value=v;live()});
+document.addEventListener('change',e=>{const el=e.target,k=el.dataset.ch;if(!k)return;const [p,id]=k.split(':');
+  if(p==='trip'){U.a.trip[id]=el.value;return}
+  if(p==='form'){U.a.form[id]=el.value;return}
+  if(p==='rs'){const a=U.a.form.shopIds;el.checked?a.push(el.dataset.id):a.splice(a.indexOf(el.dataset.id),1);return}
+  if(p==='tog'){const x=by(S[U.a.kind],el.dataset.id);x.active=el.checked;renderAll()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(U.a.modal){U.a.modal=null;renderAll()}else if(U.s.ask||U.s.help){U.s.ask=null;U.s.help=false;renderAll()}}});
+window.addEventListener('storage',e=>{if(e.key===KEY&&e.newValue){try{S=JSON.parse(e.newValue)}catch(x){}renderA();if(!document.activeElement?.dataset?.in)renderS()}});
+renderAll();
+}
+</script>
+</body>
+</html>
