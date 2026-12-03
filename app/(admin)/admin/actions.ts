@@ -1,0 +1,56 @@
+'use server';
+import { revalidatePath } from 'next/cache';
+import { z } from 'zod';
+import { requireAdmin } from '@/lib/auth';
+import { createClient } from '@/lib/supabase/server';
+import { ADMIN_MESSAGES, rpcCode } from '@/lib/rpc-errors';
+
+export type ActionResult = { error?: string };
+
+const errorText = (e: { message?: string }) => ADMIN_MESSAGES[rpcCode(e)] ?? ADMIN_MESSAGES.GENERIC!;
+
+const CreateTrip = z.object({
+  truckId: z.uuid(),
+  routeId: z.uuid({ message: 'Choose a route.' }),
+  driverId: z.uuid({ message: 'Choose a driver.' }),
+  salesmanId: z.uuid({ message: 'Choose a salesman.' }),
+  openingCash: z.number().int().min(0, 'Opening cash can’t be negative.'),
+  items: z.array(z.object({ productId: z.uuid(), qty: z.number().int().min(0) })),
+});
+
+/**
+ * Create Trip: truck → route → driver → salesman → opening cash → items.
+ * The database function sets today's India date, copies today's prices onto the
+ * load (price snapshot) and enforces one trip per truck / route / driver / salesman per day.
+ */
+export async function createTrip(input: z.input<typeof CreateTrip>): Promise<ActionResult> {
+  await requireAdmin();
+  const parsed = CreateTrip.safeParse(input);
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Please check the form.' };
+  const d = parsed.data;
+  if (!d.items.some((i) => i.qty > 0)) return { error: 'Enter at least one item.' };
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('create_trip', {
+    p_truck_id: d.truckId,
+    p_route_id: d.routeId,
+    p_driver_id: d.driverId,
+    p_salesman_id: d.salesmanId,
+    p_opening_cash: d.openingCash,
+    p_items: d.items.filter((i) => i.qty > 0).map((i) => ({ product_id: i.productId, qty: i.qty })),
+  });
+  if (error) return { error: errorText(error) };
+  revalidatePath('/admin', 'layout');
+  return {};
+}
+
+/** "Cash received – close trip": SENT → SETTLED. Locked for everyone after this. */
+export async function closeTrip(tripId: string): Promise<ActionResult> {
+  await requireAdmin();
+  if (!z.uuid().safeParse(tripId).success) return { error: 'Unknown trip.' };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('close_trip', { p_trip_id: tripId });
+  if (error) return { error: errorText(error) };
+  revalidatePath('/admin', 'layout');
+  return {};
+}
