@@ -14,6 +14,7 @@ const SUPABASE_DIR = fileURLToPath(new URL('..', import.meta.url));
 const SUPABASE_STANDINS = `
   create role anon nologin;
   create role authenticated nologin;
+  create role service_role nologin bypassrls;  -- the secret key
   create schema auth;
   create schema extensions;
   create table auth.users (id uuid primary key default gen_random_uuid(), email text);
@@ -39,6 +40,21 @@ export async function createTestDb() {
 export type Result<T = Record<string, unknown>> = { rows: T[]; err?: undefined } | { rows?: undefined; err: string };
 
 /** Run SQL as a logged-in user (uid) or as anon (null), the way PostgREST does. */
+/** Run SQL as the secret key (service_role: bypasses RLS, but still needs GRANTs). */
+export async function runAsService<T = Record<string, unknown>>(
+  db: PGlite, sql: string, params: unknown[] = [],
+): Promise<Result<T>> {
+  await db.exec('reset role');
+  await db.exec('set role service_role');
+  try {
+    return { rows: (await db.query<T>(sql, params)).rows };
+  } catch (e) {
+    return { err: (e as Error).message };
+  } finally {
+    await db.exec('reset role');
+  }
+}
+
 export async function runAs<T = Record<string, unknown>>(
   db: PGlite, uid: string | null, sql: string, params: unknown[] = [],
 ): Promise<Result<T>> {

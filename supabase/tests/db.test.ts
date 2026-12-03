@@ -4,7 +4,7 @@
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { PGlite } from '@electric-sql/pglite';
-import { createTestDb, runAs } from './harness';
+import { createTestDb, runAs, runAsService } from './harness';
 
 const ADMIN = '00000000-0000-0000-0000-00000000000a';
 const S1 = '00000000-0000-0000-0000-000000000001'; // Karthik
@@ -244,5 +244,39 @@ describe('master data', () => {
     const r = await runAs<{ id: string }>(db, ADMIN, 'select public.save_route($1,$2,$3::uuid[]) as id', [null, 'KK Nagar', `{${ids.ganesh}}`]);
     expect(r.err).toBeUndefined();
     expect((await one<{ route_id: string }>('select route_id from public.shops where id = $1', [ids.ganesh])).route_id).toBe(r.rows![0].id);
+  });
+});
+
+// The secret key (service_role) bypasses RLS but needs table GRANTs. Newer Supabase
+// projects don't grant them by default, so migration 20261203130000 does — only these.
+describe('secret key (service_role) privileges', () => {
+  const svc = async (sql: string, p: unknown[] = []) => (await runAsService(db, sql, p)).err ?? 'NO ERROR';
+  const NEW_USER = '00000000-0000-0000-0000-0000000000c1';
+
+  it('can create a salesman login: salesman row, link the auth user, upsert the profile', async () => {
+    await db.exec(`insert into auth.users (id) values ('${NEW_USER}')`);
+    const made = await runAsService<{ id: string }>(db,
+      `insert into public.salesmen (name, phone) values ('Test Salesman', '9840222999') returning id`);
+    expect(made.err).toBeUndefined();
+    const sid = made.rows![0].id;
+    expect(await svc('update public.salesmen set user_id = $1 where id = $2', [NEW_USER, sid])).toBe('NO ERROR');
+    expect(await svc(
+      `insert into public.profiles (id, role, salesman_id) values ($1, 'SALESMAN', $2)
+       on conflict (id) do update set role = excluded.role, salesman_id = excluded.salesman_id`, [NEW_USER, sid],
+    )).toBe('NO ERROR');
+    expect(await svc(`update public.salesmen set active = false where id = $1`, [sid])).toBe('NO ERROR');
+  });
+
+  it('can keep the PIN lockout counter', async () => {
+    expect(await svc(`insert into public.login_attempts (phone, fail_count) values ('9840222999', 1)
+      on conflict (phone) do update set fail_count = excluded.fail_count`)).toBe('NO ERROR');
+    expect(await svc(`select fail_count from public.login_attempts where phone = '9840222999'`)).toBe('NO ERROR');
+    expect(await svc(`delete from public.login_attempts where phone = '9840222999'`)).toBe('NO ERROR');
+  });
+
+  it('cannot delete master data or touch other tables', async () => {
+    expect(await svc(`delete from public.salesmen where phone = '9840222999'`)).toMatch(/permission denied/);
+    expect(await svc(`delete from public.profiles where id = $1`, [NEW_USER])).toMatch(/permission denied/);
+    expect(await svc(`select count(*) from public.trips`)).toMatch(/permission denied/);
   });
 });
