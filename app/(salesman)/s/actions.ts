@@ -113,3 +113,40 @@ export async function addShop(input: z.input<typeof NewShop>): Promise<SResult> 
   done();
   return { id: data as string };
 }
+
+const Settlement = z.object({
+  // Count of notes per value; the database multiplies and adds (calc.countedCash).
+  denominations: z.partialRecord(z.enum(['500', '200', '100', '50', '20', '10']), z.number().int().min(0).max(100_000)),
+  coins: z.number().int().min(0).max(10_000_000),
+  expenses: z.array(z.object({
+    amount: z.number().int().min(1).max(10_000_000),
+    tag: z.enum(['DIESEL', 'FOOD', 'TOLL', 'OTHER']),
+  })).max(50),
+});
+
+/**
+ * End of day, step 4 "Send to admin". The database recomputes expected cash,
+ * counted cash and the difference, and moves the trip ON_ROUTE → SENT.
+ * After this the salesman can't change anything.
+ */
+export async function sendSettlement(input: z.input<typeof Settlement>): Promise<SResult> {
+  await requireSalesman();
+  const parsed = Settlement.safeParse(input);
+  if (!parsed.success) {
+    const tagMissing = parsed.error.issues.some((i) => i.path.includes('tag'));
+    return { error: tagMissing ? 'err_NEED_EXPENSE_TAG' : 'err_GENERIC' };
+  }
+  const supabase = await createClient();
+  const tripId = await myTripId(supabase);
+  if (!tripId) return { error: 'noTrip' };
+  const { data, error } = await supabase.rpc('send_settlement', {
+    p_trip_id: tripId,
+    p_denominations: parsed.data.denominations,
+    p_coins: parsed.data.coins,
+    p_expenses: parsed.data.expenses,
+  });
+  if (error) return { error: errorKey(error) };
+  done();
+  revalidatePath('/admin', 'layout');
+  return { difference: data as number };
+}
