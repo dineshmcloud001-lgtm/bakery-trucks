@@ -3,7 +3,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient, pinPepper } from '@/lib/supabase/admin';
-import { afterWrongPin, isLocked, isPin, normalisePhone, pinPassword, salesmanEmail } from '@/lib/auth-core';
+import { afterWrongPin, isLocked, isPin, isWrongLogin, normalisePhone, pinPassword, salesmanEmail } from '@/lib/auth-core';
 import { LANG_COOKIE, parseLang, type TKey } from '@/lib/i18n';
 
 export type SalesmanLoginState = { error: TKey } | null;
@@ -34,11 +34,16 @@ export async function salesmanLogin(_prev: SalesmanLoginState, form: FormData): 
     password: pinPassword(pinPepper(), phone, pin),
   });
   if (error) {
+    // Supabase unreachable / down: not a wrong PIN, so don't count it toward the lockout.
+    if (!isWrongLogin(error)) {
+      console.error('salesman login failed:', error.status, error.code ?? error.name);
+      return { error: 'err_GENERIC' };
+    }
     const next = afterWrongPin(attempt, now);
     await admin.from('login_attempts').upsert({ phone, ...next, updated_at: now.toISOString() });
     return { error: next.locked_until ? 'locked' : 'wrongPin' };
   }
-  await admin.from('login_attempts').delete().eq('phone', phone);
+  if (attempt) await admin.from('login_attempts').delete().eq('phone', phone);
 
   // RLS shows a salesman their own row only while active, and only today's own trip.
   const [{ data: me }, { data: trip }] = await Promise.all([
@@ -62,7 +67,11 @@ export async function adminLogin(_prev: AdminLoginState, form: FormData): Promis
 
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error) return { error: 'Email or password is wrong.' };
+  if (error) {
+    if (isWrongLogin(error)) return { error: 'Email or password is wrong.' };
+    console.error('admin login failed:', error.status, error.code ?? error.name);
+    return { error: 'Could not reach the server. Please try again.' };
+  }
 
   const { data: profile } = await supabase.from('profiles').select('role').maybeSingle();
   if (profile?.role !== 'ADMIN') {

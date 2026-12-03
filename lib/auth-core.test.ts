@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { afterWrongPin, isLocked, isPin, isSalesmanEmail, normalisePhone, pinPassword, salesmanEmail } from './auth-core';
+import { afterWrongPin, isLocked, isWrongLogin, isPin, isSalesmanEmail, normalisePhone, pinPassword, salesmanEmail } from './auth-core';
 
 describe('salesman phone + PIN', () => {
   it('keeps the last 10 digits, ignoring spaces and +91', () => {
@@ -38,5 +38,14 @@ describe('PIN lockout', () => {
     expect(row.locked_until).toBe('2026-12-03T10:15:00.000Z');
     expect(isLocked(row, new Date('2026-12-03T10:14:59Z'))).toBe(true);
     expect(isLocked(row, new Date('2026-12-03T10:15:01Z'))).toBe(false);
+  });
+});
+
+describe('wrong PIN vs. no connection', () => {
+  it('counts only real wrong logins', () => {
+    expect(isWrongLogin({ status: 400, code: 'invalid_credentials' })).toBe(true);
+    expect(isWrongLogin({ status: 0 })).toBe(false);   // fetch failed (no network / bad URL)
+    expect(isWrongLogin({ status: 500 })).toBe(false);
+    expect(isWrongLogin({ status: 429, code: 'over_request_rate_limit' })).toBe(false);
   });
 });

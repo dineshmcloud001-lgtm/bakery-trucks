@@ -45,3 +45,11 @@ export function afterWrongPin(row: AttemptRow | null, now: Date): AttemptRow {
   }
   return { fail_count: fails, locked_until: null };
 }
+
+/**
+ * Did Supabase say "wrong email/password" (400 invalid_credentials)? Only that counts
+ * toward the lockout. A network failure or Supabase being down is not the salesman's
+ * fault: show "try again" instead of "wrong PIN", and don't count it.
+ */
+export const isWrongLogin = (e: { status?: number; code?: string }) =>
+  e.code === 'invalid_credentials' || e.status === 400;
