@@ -241,3 +241,7 @@ th { font-size: 13px; color: var(--mut); font-weight: 600 }
 .stbl .lft { font-weight: 700; font-size: 19px }
 .stbl tfoot td { font-weight: 700; border-bottom: 0; background: color-mix(in srgb, var(--br) 8%, transparent) }
 .loading { padding: 40px 16px; text-align: center; color: var(--mut); font-size: 18px }
+.flash { animation: flash 2.2s forwards }
+@keyframes flash { 0%, 80% { opacity: 1 } 100% { opacity: 0; visibility: hidden } }
+@media (prefers-reduced-motion: reduce) { .flash { animation: flash-rm 2.2s forwards !important } }
+@keyframes flash-rm { 0%, 99% { opacity: 1 } 100% { opacity: 0; visibility: hidden } }
