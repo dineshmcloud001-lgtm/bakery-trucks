@@ -1,0 +1,58 @@
+import 'server-only';
+import { cache } from 'react';
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
+import { createClient } from './supabase/server';
+import { LANG_COOKIE, parseLang, type Lang } from './i18n';
+
+/**
+ * Data Access Layer: who is logged in. The proxy only does a quick redirect; every
+ * page and Server Action calls requireAdmin() / requireSalesman() again, close to the data.
+ */
+export type Me =
+  | { userId: string; role: 'ADMIN' }
+  | { userId: string; role: 'SALESMAN'; salesmanId: string; name: string };
+
+/** Verified JWT + profiles row. null = not logged in, no profile, or salesman switched off. Once per request. */
+export const getMe = cache(async (): Promise<Me | null> => {
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getClaims();
+  const userId = data?.claims?.sub;
+  if (!userId) return null;
+
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('role, salesman_id')
+    .eq('id', userId)
+    .maybeSingle();
+  if (!profile) return null;
+  if (profile.role === 'ADMIN') return { userId, role: 'ADMIN' };
+
+  // RLS shows a salesman their own row only while they are active.
+  const { data: salesman } = await supabase
+    .from('salesmen')
+    .select('id, name, active')
+    .eq('id', profile.salesman_id)
+    .maybeSingle();
+  if (!salesman?.active) return null;
+  return { userId, role: 'SALESMAN', salesmanId: salesman.id, name: salesman.name };
+});
+
+export async function requireAdmin() {
+  const me = await getMe();
+  if (!me) redirect('/login/admin');
+  if (me.role !== 'ADMIN') redirect('/s');
+  return me;
+}
+
+export async function requireSalesman() {
+  const me = await getMe();
+  if (!me) redirect('/login');
+  if (me.role !== 'SALESMAN') redirect('/admin');
+  return me;
+}
+
+/** Salesman language (Tamil unless they switched on the login screen). */
+export async function getLang(): Promise<Lang> {
+  return parseLang((await cookies()).get(LANG_COOKIE)?.value);
+}

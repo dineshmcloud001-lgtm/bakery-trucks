@@ -1,26 +1,243 @@
 @import "tailwindcss";
 
+/* Look and feel ported from docs/prototype.html.
+   VOICE: plain, warm and big, for non-technical bakery staff.
+   COLOUR: cream ground, burnt-orange actions (#a94d17), pastel truck cards; light + dark.
+   Colours carry meaning: green = on the road, amber = back / needs settling, blue = settled, grey = no trip. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light dark;
+  --bg: light-dark(#fbf4e9, #1a1410);
+  --card: light-dark(#fffaf2, #261d17);
+  --ink: light-dark(#2a1d14, #f4eadf);
+  --mut: light-dark(#76604f, #b9a796);
+  --line: light-dark(#e6d5bf, #3e3128);
+  --br: #a94d17;
+  --gr: light-dark(#2e7d32, #6cc474);
+  --am: light-dark(#a86400, #f0a733);
+  --bl: light-dark(#1f5fa8, #77aff0);
+  --gy: light-dark(#7d7d7d, #a3a3a3);
+  --rd: light-dark(#c62828, #ef7b7b);
+  --c0: light-dark(#ffe1cc, #4a2f22);
+  --c1: light-dark(#d4f1e1, #1d3a2c);
+  --c2: light-dark(#d6e8fb, #1d3047);
+  --c3: light-dark(#e7defa, #33284a);
+  --c4: light-dark(#fff0b3, #453b18);
 }
+* { box-sizing: border-box; min-width: 0 }
+html, body { min-height: 100% }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 var(--font-hind), system-ui, sans-serif; overflow-x: clip }
+button, input, select { font: inherit; color: inherit }
+button { cursor: pointer }
+:focus-visible { outline: 3px solid var(--br); outline-offset: 2px }
+h1, h2, h3, h4 { line-height: 1.1; text-wrap: balance; font-weight: 700; margin: 0 }
+a { color: inherit }
+.err { color: var(--rd); font-weight: 600; margin: 6px 0 }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important } }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+/* SPEC-v2 §5c: blessing line on every screen, small centred white text, stays on top while scrolling */
+.bless { position: sticky; top: 0; z-index: 50; height: 26px; display: flex; align-items: center; justify-content: center; background: var(--br); color: #fff; font-size: 12px; font-weight: 600; letter-spacing: .02em }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
+/* ============================== admin ============================== */
+.adm { max-width: 1200px; margin: 0 auto; padding: 14px 14px 40px }
+.ah { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-bottom: 16px }
+.ah h2 { font-size: 28px }
+.ah .dt { color: var(--mut); width: 100%; display: flex; align-items: center; gap: 10px; margin-top: -2px }
+.ah .sp { margin-left: auto }
+.live { display: inline-flex; align-items: center; gap: 6px; background: color-mix(in srgb, var(--gr) 16%, transparent); color: var(--gr); font-weight: 700; border-radius: 99px; padding: 2px 11px; font-size: 14px }
+.live i { width: 9px; height: 9px; border-radius: 50%; background: var(--gr); animation: p 1.6s infinite }
+.live.off { color: var(--gy); background: color-mix(in srgb, var(--gy) 16%, transparent) }
+.live.off i { background: var(--gy); animation: none }
+@keyframes p { 50% { opacity: .2 } }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 8px 18px; border-radius: 12px; border: 0; background: var(--br); color: #fff; font-weight: 600; font-size: 16px; text-decoration: none }
+.btn.ghost { background: none; color: var(--ink); border: 1.5px solid var(--line) }
+.btn.ok { background: #2e7d32 }
+.btn.bkb { gap: 4px; color: var(--br); border-color: var(--br); font-weight: 700 }
+.btn:disabled { background: color-mix(in srgb, var(--gy) 55%, var(--card)); color: color-mix(in srgb, var(--ink) 60%, transparent); cursor: not-allowed }
+.grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)) }
+.tc { border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 12px; border: 1px solid color-mix(in srgb, var(--ink) 8%, transparent) }
+.tc.fl { animation: fl 1.3s }
+@keyframes fl { 0% { box-shadow: 0 0 0 0 var(--br) } 100% { box-shadow: 0 0 0 16px transparent } }
+.th { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex-wrap: wrap }
+.tc h3 { font-size: 19px; white-space: nowrap }
+.who { color: var(--mut); font-size: 15px; margin-top: -8px }
+.bdg { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; padding: 3px 10px; border-radius: 99px; color: light-dark(#fff, #140f0b); white-space: nowrap }
+.bdg i { width: 9px; height: 9px; border-radius: 50%; background: currentColor }
+.b-ON_ROUTE { background: var(--gr) } .b-SENT { background: var(--am) } .b-SETTLED { background: var(--bl) } .b-NONE { background: var(--gy) }
+/* status blink: On Road = steady heartbeat, Back = urgent (needs cash check), No trip = slow reminder */
+.b-ON_ROUTE i { animation: bk 1.4s ease-in-out infinite }
+.b-SENT { animation: bkb 1s ease-in-out infinite } .b-SENT i { animation: bk .5s steps(1) infinite }
+.b-NONE { animation: bkn 2.4s ease-in-out infinite }
+.b-SETTLED i { display: none }
+@keyframes bk { 50% { opacity: .15 } }
+@keyframes bkb { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--am) 35%, transparent); filter: brightness(1.12) } }
+@keyframes bkn { 50% { opacity: .45 } }
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
+.stats div { background: color-mix(in srgb, var(--card) 72%, transparent); border-radius: 12px; padding: 8px 12px }
+.stats small, .prow { display: flex; justify-content: space-between; color: var(--mut); font-size: 14px }
+.stats b { font-size: 20px; white-space: nowrap }
+.bar { height: 10px; border-radius: 9px; background: color-mix(in srgb, var(--ink) 12%, transparent); overflow: hidden; margin-top: 4px }
+.bar i { display: block; height: 100%; background: var(--gr); transition: width .5s }
+.rt { font-size: 14px; color: var(--mut) }
+.note { font-size: 14px; font-weight: 600; color: var(--am) }
+.empty { border: 2px dashed color-mix(in srgb, var(--ink) 25%, transparent); border-radius: 12px; padding: 16px; color: var(--mut); text-align: center }
+.acts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: auto }
+.acts .btn { min-height: 54px; font-size: 17px }
+.acts .full { grid-column: 1 / -1 }
+.pbtn { display: block; text-align: left; background: none; border: 0; padding: 6px 8px; margin: -6px -8px; width: calc(100% + 16px); border-radius: 12px; cursor: pointer }
+.pbtn:hover { background: color-mix(in srgb, var(--card) 50%, transparent) }
+.nv { display: block; margin-top: 5px; font-size: 13px; font-weight: 700; color: var(--am) } .nv.ok { color: var(--gr) }
+.nvl { display: grid; gap: 6px }
+.nvr { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--line); border-left: 5px solid var(--am); background: var(--bg) }
+.nvr.vis { border-left-color: var(--gr) }
+.nvr small { display: block; color: var(--mut); font-size: 13px }
+.nvr .due { color: var(--rd); white-space: nowrap } .nvr > b { white-space: nowrap }
+.h-nv { color: var(--am) } .h-v { color: var(--gr) }
+.onr { display: flex; align-items: center; justify-content: center; text-align: center; min-height: 54px; border-radius: 12px; border: 2px dashed color-mix(in srgb, var(--gr) 60%, transparent); color: var(--gr); font-weight: 700; font-size: 15px; background: color-mix(in srgb, var(--card) 60%, transparent) }
+.tiles { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)) }
+.tile { background: var(--card); border: 1.5px solid var(--line); border-radius: 18px; padding: 16px; min-height: 128px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; text-decoration: none }
+.tile .ic { font-size: 36px } .tile b { font-size: 21px } .tile small { color: var(--mut); font-size: 15px }
+.srch { width: 100%; margin-bottom: 12px }
+.row { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 8px }
+.row.off { opacity: .5 }
+.row .main { flex: 1; text-align: left; background: none; border: 0; padding: 4px 0; min-height: 44px; font-size: 17px; font-weight: 600; overflow-wrap: anywhere }
+.row small { display: block; color: var(--mut); font-weight: 400; font-size: 14px }
+.tag { font-size: 12px; font-weight: 700; background: var(--am); color: light-dark(#fff, #140f0b); border-radius: 6px; padding: 1px 6px; margin-left: 6px; vertical-align: 2px }
+.edb { flex: none; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 2px solid var(--br); background: var(--card); color: var(--br); font-weight: 700; font-size: 15px; white-space: nowrap }
+.row.off .edb { opacity: 1 }
+.sw { position: relative; width: 54px; height: 32px; flex: none }
+.sw input { opacity: 0; position: absolute; inset: 0; margin: 0; cursor: pointer; z-index: 1 }
+.sw span { position: absolute; inset: 0; border-radius: 99px; background: var(--gy); transition: .2s }
+.sw span::after { content: ""; position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: .2s }
+.sw input:checked + span { background: var(--gr) } .sw input:checked + span::after { left: 26px }
+.sw input:focus-visible + span { outline: 3px solid var(--br); outline-offset: 2px }
+.sw input:disabled { cursor: wait }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
-}
+/* bottom sheet (admin dialogs) */
+.ov { position: fixed; inset: 0; background: rgba(20, 12, 6, .5); display: flex; align-items: flex-end; justify-content: center; z-index: 60 }
+.dlg { background: var(--card); border-radius: 20px 20px 0 0; width: 100%; max-width: 760px; max-height: 94dvh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 60px rgba(0, 0, 0, .3) }
+@media (min-width: 900px) { .ov { align-items: center } .dlg { border-radius: 20px; max-height: 90dvh } }
+.dh { padding: 14px 16px; border-bottom: 1px solid var(--line) }
+.dh h3 { font-size: 21px } .dh small { color: var(--mut) }
+.db { padding: 14px 16px; overflow: auto }
+.db h4 { margin: 18px 0 6px; font-size: 17px }
+.df { padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); display: flex; gap: 10px; justify-content: flex-end; align-items: center; flex-wrap: wrap }
+.df .lv { width: 100%; font-size: 17px; display: flex; justify-content: space-between } .df .lv b { font-size: 22px }
+.df .btn { flex: 1 } .df .err { width: 100%; margin: 0 }
+.g2 { display: grid; gap: 0 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)) }
+.fld { display: grid; gap: 4px; margin-bottom: 12px }
+.fld label { font-weight: 600; font-size: 15px }
+.t { min-height: 46px; border: 1.5px solid var(--line); border-radius: 10px; padding: 8px 12px; background: var(--bg); font-size: 16px; width: 100% }
+.ir { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line) }
+.ir .nm { flex: 1 } .ir .nm small { display: block; color: var(--mut); font-size: 14px }
+.stp { display: flex; align-items: center; gap: 6px }
+.stp button { width: 44px; height: 44px; flex: none; border-radius: 10px; border: 0; background: var(--br); color: #fff; font-size: 24px; font-weight: 700; line-height: 1 }
+.stp input { width: 64px; height: 44px; text-align: center; border: 1.5px solid var(--line); border-radius: 10px; background: var(--bg); font-size: 18px; font-weight: 700 }
+.warn { background: color-mix(in srgb, var(--am) 15%, transparent); border-radius: 10px; padding: 10px 12px; font-weight: 600 }
+.chk { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); min-height: 44px }
+.chk input { width: 22px; height: 22px; accent-color: var(--br) }
+.chk small { color: var(--mut) }
+table { width: 100%; border-collapse: collapse; font-size: 14px }
+th, td { padding: 7px 4px; border-bottom: 1px solid var(--line); text-align: left }
+th { font-size: 13px; color: var(--mut); font-weight: 600 }
+.n { text-align: right; white-space: nowrap }
+.kv { display: grid; grid-template-columns: 1fr auto; gap: 2px 16px; font-size: 16px }
+.kv b { text-align: right; white-space: nowrap }
+.res { border-radius: 12px; padding: 12px 14px; font-weight: 700; font-size: 18px; margin-top: 10px; color: #fff }
+.res.ok { background: #2e7d32 } .res.sh { background: #c62828 } .res.ex { background: #b26a00 }
+.scroll { overflow-x: auto }
+.toast { position: fixed; left: 50%; bottom: 24px; width: max-content; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 18px; border-radius: 12px; font-weight: 600; z-index: 80; max-width: calc(100% - 32px); text-align: center; box-shadow: 0 6px 20px rgba(0, 0, 0, .25) }
+
+/* ============================== salesman phone ============================== */
+/* Rules: body text ≥ 18px, buttons ≥ 56px, one thumb, bright sunlight. */
+.S { font-size: 18px; max-width: 480px; margin: 0 auto; min-height: calc(100dvh - 26px); display: flex; flex-direction: column; background: var(--bg) }
+.shd { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px 10px; background: var(--br); color: #fff; position: sticky; top: 26px; z-index: 3 }
+.shd b { flex: 1; font-size: 18px; line-height: 1.2 }
+.shd small { display: block; font-weight: 400; font-size: 14px; opacity: .92 }
+.ib { min-height: 46px; min-width: 46px; border-radius: 12px; border: 1.5px solid rgba(255, 255, 255, .55); background: rgba(255, 255, 255, .12); color: #fff; font-weight: 700; padding: 0 9px; font-size: 15px; white-space: nowrap }
+.bk { display: inline-flex; align-items: center; gap: 2px; min-height: 46px; padding: 0 12px 0 6px; border-radius: 12px; border: 0; background: #fff; color: #7a320b; font-size: 16px; font-weight: 700; flex: none; box-shadow: 0 2px 0 rgba(0, 0, 0, .15); text-decoration: none }
+.lo { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; min-height: 46px; min-width: 58px; padding: 2px 8px; border-radius: 12px; border: 0; background: #6e2a07; color: #fff; font-size: 12px; font-weight: 700; flex: none; line-height: 1.1 }
+.sb { flex: 1; padding: 14px 14px 24px }
+.sb h3 { font-size: 19px; margin: 18px 0 8px }
+.sbar { position: sticky; bottom: 0; z-index: 3; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: var(--card); border-top: 1px solid var(--line); display: flex; gap: 10px }
+.big { flex: 1; min-height: 60px; border-radius: 14px; border: 0; background: var(--br); color: #fff; font-size: 20px; font-weight: 700; padding: 0 14px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none }
+.big.ghost { background: none; color: var(--ink); border: 2px solid var(--line); flex: 0 0 auto }
+.big.ok { background: #2e7d32 }
+.big:disabled { opacity: .6; cursor: wait }
+.sst { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0 10px }
+.sst div { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 8px 12px }
+.sst small { display: block; color: var(--mut); font-size: 15px }
+.sst b { font-size: 23px; white-space: nowrap }
+.wide-btn { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 56px; border-radius: 14px; border: 2px solid var(--line); background: var(--card); font-size: 18px; font-weight: 700; margin-top: 4px; text-decoration: none }
+.shop { display: flex; width: 100%; align-items: center; gap: 10px; text-align: left; background: var(--card); border: 2px solid var(--line); border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; min-height: 66px; font-size: 18px; text-decoration: none }
+.shop b { display: block; line-height: 1.2 }
+.shop small { color: var(--mut); font-size: 15px }
+.shop .go { margin-left: auto; color: var(--br); font-weight: 700; font-size: 26px }
+.shop .due { color: var(--rd); font-weight: 600 }
+.shop.done { cursor: default; background: color-mix(in srgb, var(--gr) 7%, var(--card)); padding: 10px 10px 10px 12px }
+.shop.done b { color: var(--mut) }
+.shop .ck { color: var(--gr); font-size: 24px; font-weight: 700; flex: none }
+.alldone { background: #2e7d32; color: #fff; border-radius: 14px; padding: 16px; font-weight: 700; font-size: 20px; text-align: center }
+.it { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px; margin-bottom: 10px }
+.it .nm { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; flex-wrap: wrap }
+.it .nm b { font-size: 20px } .it .nm small { color: var(--mut); font-size: 15px }
+.it .lf { font-size: 15px; color: var(--mut) } .it .lf b { color: var(--ink); font-size: 17px }
+.it .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px }
+.it .two label, .it .lbl { font-size: 15px; font-weight: 700; display: block; margin-bottom: 3px }
+.S .stp { gap: 4px }
+.S .stp button { width: 48px; height: 52px }
+.S .stp input { flex: 1; width: 100%; height: 52px; font-size: 21px }
+.pay { display: grid; grid-template-columns: 1fr 1fr; gap: 10px }
+.pay button { min-height: 58px; border-radius: 14px; border: 2px solid var(--line); background: var(--card); font-size: 19px; font-weight: 700 }
+.pay button.on { border-color: var(--br); background: var(--br); color: #fff }
+.sum { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; margin: 12px 0 }
+.sum div { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0 }
+.sum b { white-space: nowrap }
+.sum .tot { font-size: 22px; font-weight: 700; border-top: 1px solid var(--line); margin-top: 4px; padding-top: 8px }
+.bigin { width: 100%; min-height: 60px; font-size: 26px; font-weight: 700; border: 2px solid var(--br); border-radius: 14px; padding: 0 14px; background: var(--card) }
+.S .fld label { font-size: 17px } .S .fld label small { font-weight: 400; color: var(--mut) }
+.S .t { min-height: 54px; font-size: 18px }
+.pin { display: flex; gap: 10px; justify-content: center; margin: 10px 0 }
+.pin i { width: 52px; height: 60px; border-radius: 12px; border: 2px solid var(--line); display: grid; place-items: center; font-size: 26px; font-style: normal; background: var(--card) }
+.kp { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px }
+.kp button { min-height: 60px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--card); font-size: 26px; font-weight: 700 }
+.kp button.go { background: var(--br); color: #fff; border-color: var(--br) }
+.dots { display: flex; gap: 8px; align-items: center; margin: 2px 0 12px }
+.dots i { width: 13px; height: 13px; border-radius: 50%; background: var(--line) }
+.dots i.on { background: var(--br) }
+.dots span { margin-left: 6px; font-weight: 700 }
+.den { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line) }
+.den .v { width: 64px; font-weight: 700; font-size: 20px }
+.den .stp { flex: 1 }
+.den .lt { width: 92px; text-align: right; font-weight: 600; white-space: nowrap }
+.cbox { background: var(--br); color: #fff; border-radius: 14px; padding: 12px 16px; margin-top: 12px; display: flex; justify-content: space-between; font-size: 20px; font-weight: 700 }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px }
+.chip { min-height: 46px; padding: 0 14px; border-radius: 99px; border: 2px solid var(--line); background: var(--card); font-size: 16px; font-weight: 700 }
+.chip.on { background: var(--br); border-color: var(--br); color: #fff }
+.exp { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px; margin-bottom: 10px }
+.exp .top { display: flex; gap: 8px }
+.exp .x { width: 52px; border-radius: 12px; border: 2px solid var(--line); background: none; font-size: 20px }
+.msg { border-radius: 18px; padding: 22px 18px; font-size: 23px; font-weight: 700; text-align: center; color: #fff; margin-bottom: 12px; line-height: 1.3 }
+.msg.ok { background: #2e7d32 } .msg.sh { background: #c62828 } .msg.ex { background: #b26a00 }
+.fin { text-align: center; padding: 40px 10px }
+.fin .ic { font-size: 76px; line-height: 1 }
+.fin h2 { font-size: 28px; margin: 10px 0 6px }
+.sov { position: fixed; inset: 0; background: rgba(20, 12, 6, .55); display: grid; place-items: center; padding: 16px; z-index: 70 }
+.sdlg { background: var(--card); border-radius: 20px; padding: 22px 18px; width: 100%; max-width: 380px; text-align: center }
+.sdlg p { font-size: 21px; font-weight: 700; margin: 0 0 16px; line-height: 1.35 }
+.sdlg .btns { display: grid; gap: 10px }
+.S .toast { bottom: 96px }
+.nvbox { background: color-mix(in srgb, #b26a00 12%, var(--card)); border: 2px solid #b26a00; border-radius: 14px; padding: 10px 14px; margin: 12px 0; font-size: 17px }
+.nvbox b { display: block; margin-bottom: 4px } .nvbox small { color: var(--mut) }
+.nvbox.ok { background: color-mix(in srgb, #2e7d32 10%, var(--card)); border-color: #2e7d32 } .nvbox.ok b { margin: 0; color: #2e7d32 }
+.info { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; font-size: 17px }
+.info span { color: var(--mut) } .info b { text-align: right }
+.addsm { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 99px; border: 1.5px dashed var(--br); background: none; color: var(--br); font-size: 15px; font-weight: 700; margin: 2px 0 4px; text-decoration: none }
+.eb { margin-left: auto; flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 12px; border: 2px solid var(--br); background: var(--card); color: var(--br); font-size: 15px; font-weight: 700; text-decoration: none }
+.rmv { display: block; margin: 6px auto 0; min-height: 44px; background: none; border: 0; color: var(--rd); font-weight: 700; font-size: 16px; text-decoration: underline }
+.stbl { background: var(--card); border: 1px solid var(--line); border-radius: 14px; border-collapse: separate; border-spacing: 0; overflow: hidden; font-size: 16px }
+.stbl th { font-size: 13px; line-height: 1.2; vertical-align: bottom; padding: 8px 6px }
+.stbl td { padding: 9px 6px } .stbl td:first-child, .stbl th:first-child { padding-left: 12px } .stbl td:last-child, .stbl th:last-child { padding-right: 12px }
+.stbl .lft { font-weight: 700; font-size: 19px }
+.stbl tfoot td { font-weight: 700; border-bottom: 0; background: color-mix(in srgb, var(--br) 8%, transparent) }
+.loading { padding: 40px 16px; text-align: center; color: var(--mut); font-size: 18px }

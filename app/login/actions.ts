@@ -1,0 +1,86 @@
+'use server';
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
+import { createClient } from '@/lib/supabase/server';
+import { createAdminClient, pinPepper } from '@/lib/supabase/admin';
+import { afterWrongPin, isLocked, isPin, normalisePhone, pinPassword, salesmanEmail } from '@/lib/auth-core';
+import { LANG_COOKIE, parseLang, type TKey } from '@/lib/i18n';
+
+export type SalesmanLoginState = { error: TKey } | null;
+
+/**
+ * Salesman login: phone + 4-digit PIN (SPEC-v2 0.3).
+ * Wrong phone and wrong PIN give the same message, so it doesn't reveal which
+ * phones are registered. 5 wrong PINs block that phone for 15 minutes.
+ */
+export async function salesmanLogin(_prev: SalesmanLoginState, form: FormData): Promise<SalesmanLoginState> {
+  const phone = normalisePhone(String(form.get('phone') ?? ''));
+  const pin = String(form.get('pin') ?? '');
+  if (!phone) return { error: 'needPhone' };
+  if (!isPin(pin)) return { error: 'wrongPin' };
+
+  const admin = createAdminClient(); // login_attempts is secret-key only
+  const now = new Date();
+  const { data: attempt } = await admin
+    .from('login_attempts')
+    .select('fail_count, locked_until')
+    .eq('phone', phone)
+    .maybeSingle();
+  if (isLocked(attempt, now)) return { error: 'locked' };
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.signInWithPassword({
+    email: salesmanEmail(phone),
+    password: pinPassword(pinPepper(), phone, pin),
+  });
+  if (error) {
+    const next = afterWrongPin(attempt, now);
+    await admin.from('login_attempts').upsert({ phone, ...next, updated_at: now.toISOString() });
+    return { error: next.locked_until ? 'locked' : 'wrongPin' };
+  }
+  await admin.from('login_attempts').delete().eq('phone', phone);
+
+  // RLS shows a salesman their own row only while active, and only today's own trip.
+  const [{ data: me }, { data: trip }] = await Promise.all([
+    supabase.from('salesmen').select('id').maybeSingle(),
+    supabase.from('trips').select('id').maybeSingle(),
+  ]);
+  if (!me || !trip) {
+    await supabase.auth.signOut();
+    return { error: me ? 'noTrip' : 'wrongPin' }; // switched-off salesman: same message as a wrong PIN
+  }
+  redirect('/s');
+}
+
+export type AdminLoginState = { error: string } | null;
+
+/** Admin login: normal Supabase email + password. */
+export async function adminLogin(_prev: AdminLoginState, form: FormData): Promise<AdminLoginState> {
+  const email = String(form.get('email') ?? '').trim();
+  const password = String(form.get('password') ?? '');
+  if (!email || !password) return { error: 'Enter your email and password.' };
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error) return { error: 'Email or password is wrong.' };
+
+  const { data: profile } = await supabase.from('profiles').select('role').maybeSingle();
+  if (profile?.role !== 'ADMIN') {
+    await supabase.auth.signOut();
+    return { error: 'This login is not an admin.' };
+  }
+  redirect('/admin');
+}
+
+export async function logout(to: '/login' | '/login/admin' = '/login') {
+  const supabase = await createClient();
+  await supabase.auth.signOut();
+  redirect(to);
+}
+
+/** Salesman language toggle (login screen only). Tamil is the default. */
+export async function setLang(lang: string) {
+  (await cookies()).set(LANG_COOKIE, parseLang(lang), {
+    path: '/', maxAge: 60 * 60 * 24 * 365, sameSite: 'lax', httpOnly: true,
+  });
+}
