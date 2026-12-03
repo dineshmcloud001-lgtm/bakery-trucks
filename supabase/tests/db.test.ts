@@ -1,0 +1,248 @@
+/**
+ * Database rules: RLS + RPC functions, run on the real migrations (see harness.ts).
+ * Tests run in order and share one database, like one working day.
+ */
+import { beforeAll, describe, expect, it } from 'vitest';
+import type { PGlite } from '@electric-sql/pglite';
+import { createTestDb, runAs } from './harness';
+
+const ADMIN = '00000000-0000-0000-0000-00000000000a';
+const S1 = '00000000-0000-0000-0000-000000000001'; // Karthik
+const S2 = '00000000-0000-0000-0000-000000000002'; // Suresh
+
+let db: PGlite;
+const ids: Record<string, string> = {};
+const one = async <T = Record<string, unknown>>(sql: string, p: unknown[] = []) => (await db.query<T>(sql, p)).rows[0];
+const bal = async (shop: string) => (await one<{ balance: number }>('select balance from public.shops where id = $1', [shop])).balance;
+const count = async (uid: string | null, table: string) => {
+  const r = await runAs<{ n: number }>(db, uid, `select count(*)::int n from public.${table}`);
+  return r.err ?? r.rows[0].n;
+};
+const errOf = async (uid: string | null, sql: string, p: unknown[] = []) => (await runAs(db, uid, sql, p)).err ?? 'NO ERROR';
+const L = (...lines: [string, number, number][]) =>
+  JSON.stringify(lines.map(([product_id, give, back]) => ({ product_id, give, back })));
+
+const CT = 'select public.create_trip($1,$2,$3,$4,$5,$6::jsonb) as id';
+const SD = 'select public.save_delivery($1,$2,$3,$4,$5::jsonb) as id';
+const ED = 'select public.edit_delivery($1,$2,$3,$4::jsonb)';
+const SS = 'select public.send_settlement($1,$2::jsonb,$3,$4::jsonb) as diff';
+
+beforeAll(async () => {
+  db = await createTestDb();
+  await db.exec(`
+    insert into auth.users (id) values ('${ADMIN}'), ('${S1}'), ('${S2}');
+    update public.salesmen set user_id = '${S1}' where phone = '9840222001';
+    update public.salesmen set user_id = '${S2}' where phone = '9840222002';
+    insert into public.profiles (id, role) values ('${ADMIN}', 'ADMIN');
+    insert into public.profiles (id, role, salesman_id)
+      select user_id, 'SALESMAN', id from public.salesmen where user_id is not null;
+  `);
+  const get = async (key: string, table: string, col: string, val: string) => {
+    ids[key] = (await one<{ id: string }>(`select id from public.${table} where ${col} = $1`, [val])).id;
+  };
+  await get('truck1', 'trucks', 'number', 'TN 09 AB 3453');
+  await get('truck2', 'trucks', 'number', 'TN 09 CD 1178');
+  await get('ashok', 'routes', 'name', 'Ashok Nagar');
+  await get('vada', 'routes', 'name', 'Vadapalani');
+  await get('ravi', 'drivers', 'name', 'Ravi');
+  await get('senthil', 'drivers', 'name', 'Senthil');
+  await get('karthik', 'salesmen', 'name', 'Karthik');
+  await get('suresh', 'salesmen', 'name', 'Suresh');
+  await get('bread', 'products', 'name_en', 'Bread');
+  await get('plate', 'products', 'name_en', 'Plate Bun');
+  await get('cone', 'products', 'name_en', 'Cone');
+  for (const [k, n] of [['murugan', 'Murugan Stores'], ['lakshmi', 'Sri Lakshmi Bakery'], ['ganesh', 'Ganesh Tea Stall'],
+    ['anbu', 'Anbu Provisions'], ['selvam', 'Selvam Stores']]) await get(k, 'shops', 'name', n);
+}, 30_000);
+
+describe('seed and access before any trip', () => {
+  it('seeds 23 items and 12 shops', async () => {
+    expect((await one<{ n: number }>('select count(*)::int n from public.products')).n).toBe(23);
+    expect((await one<{ n: number }>('select count(*)::int n from public.shops')).n).toBe(12);
+  });
+  it('salesman with no trip sees items but no trips or shops; anon sees nothing', async () => {
+    expect(await count(S1, 'trips')).toBe(0);
+    expect(await count(S1, 'shops')).toBe(0);
+    expect(await count(S1, 'products')).toBe(23);
+    expect(String(await count(null, 'products'))).toMatch(/permission denied/);
+  });
+});
+
+describe('create_trip', () => {
+  const items = () => JSON.stringify([{ product_id: ids.bread, qty: 40 }, { product_id: ids.plate, qty: 30 }, { product_id: ids.cone, qty: 0 }]);
+  it('only admin; at least one item', async () => {
+    expect(await errOf(S1, CT, [ids.truck1, ids.ashok, ids.ravi, ids.karthik, 500, items()])).toMatch('NOT_ALLOWED');
+    expect(await errOf(ADMIN, CT, [ids.truck1, ids.ashok, ids.ravi, ids.karthik, 500, '[]'])).toMatch('NEED_ITEM');
+  });
+  it('creates a trip dated today in India, ignoring qty 0 lines', async () => {
+    const r = await runAs<{ id: string }>(db, ADMIN, CT, [ids.truck1, ids.ashok, ids.ravi, ids.karthik, 500, items()]);
+    expect(r.err).toBeUndefined();
+    ids.trip1 = r.rows![0].id;
+    expect((await one<{ n: number }>('select count(*)::int n from public.trip_load where trip_id = $1', [ids.trip1])).n).toBe(2);
+    const istToday = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
+    expect((await one<{ d: string }>(`select to_char(trip_date,'YYYY-MM-DD') d from public.trips where id = $1`, [ids.trip1])).d).toBe(istToday);
+  });
+  it('one trip per truck, route, salesman and driver per day', async () => {
+    expect(await errOf(ADMIN, CT, [ids.truck1, ids.vada, ids.senthil, ids.suresh, 0, items()])).toMatch('TRUCK_HAS_TRIP');
+    expect(await errOf(ADMIN, CT, [ids.truck2, ids.ashok, ids.senthil, ids.suresh, 0, items()])).toMatch('ROUTE_HAS_TRIP');
+    expect(await errOf(ADMIN, CT, [ids.truck2, ids.vada, ids.senthil, ids.karthik, 0, items()])).toMatch('SALESMAN_HAS_TRIP');
+    expect(await errOf(ADMIN, CT, [ids.truck2, ids.vada, ids.ravi, ids.suresh, 0, items()])).toMatch('DRIVER_HAS_TRIP');
+  });
+});
+
+describe('salesman can only see today\'s own trip', () => {
+  it('S1 sees own trip, its 4 route shops, truck/driver/route, own salesman row', async () => {
+    expect(await count(S1, 'trips')).toBe(1);
+    expect(await count(S1, 'shops')).toBe(4);
+    expect(await count(S1, 'trucks')).toBe(1);
+    expect(await count(S1, 'drivers')).toBe(1);
+    expect(await count(S1, 'routes')).toBe(1);
+    expect(await count(S1, 'salesmen')).toBe(1);
+    expect(String(await count(S1, 'login_attempts'))).toMatch(/permission denied/);
+  });
+  it('S2 sees nothing of it and cannot write to it', async () => {
+    expect(await count(S2, 'trips')).toBe(0);
+    expect(await errOf(S2, SD, [ids.trip1, ids.murugan, 'CASH', 0, L([ids.bread, 1, 0])])).toMatch('NOT_ALLOWED');
+  });
+});
+
+describe('save_delivery', () => {
+  it('saves a shop and moves its balance: prev + bill − received', async () => {
+    const r = await runAs<{ id: string }>(db, S1, SD, [ids.trip1, ids.murugan, 'CASH', 231, L([ids.bread, 8, 1])]);
+    expect(r.err).toBeUndefined();
+    ids.d1 = r.rows![0].id;
+    expect(await bal(ids.murugan)).toBe(0);
+    const r2 = await runAs<{ id: string }>(db, S1, SD, [ids.trip1, ids.lakshmi, 'GPAY', 500, L([ids.bread, 6, 0])]);
+    ids.d2 = r2.rows![0].id;
+    expect(await bal(ids.lakshmi)).toBe(450 + 198 - 500);
+  });
+  it('stock: cannot give more than is left; items not loaded can only be taken back', async () => {
+    expect(await errOf(S1, SD, [ids.trip1, ids.ganesh, 'CASH', 0, L([ids.bread, 27, 0])])).toMatch('NOT_ENOUGH_STOCK'); // 26 left
+    expect(await errOf(S1, SD, [ids.trip1, ids.ganesh, 'CASH', 0, L([ids.cone, 1, 0])])).toMatch('NOT_ENOUGH_STOCK');
+  });
+  it('rejects bad input', async () => {
+    expect(await errOf(S1, SD, [ids.trip1, ids.ganesh, 'CASH', 0, L([ids.bread, 0, 0])])).toMatch('NEED_ITEM');
+    expect(await errOf(S1, SD, [ids.trip1, ids.ganesh, 'CASH', -5, L([ids.bread, 1, 0])])).toMatch('BAD_AMOUNT');
+    expect(await errOf(S1, SD, [ids.trip1, ids.ganesh, 'CASH', 0, L([ids.bread, -1, 0])])).toMatch('NEGATIVE_QTY');
+    expect(await errOf(S1, SD, [ids.trip1, ids.selvam, 'CASH', 0, L([ids.bread, 1, 0])])).toMatch('SHOP_NOT_ON_ROUTE');
+    expect(await errOf(S1, SD, [ids.trip1, ids.murugan, 'CASH', 0, L([ids.bread, 1, 0])])).toMatch('SHOP_ALREADY_DONE');
+  });
+  it('no overpaying: received ≤ max(old balance + bill, 0)', async () => {
+    expect(await errOf(S1, SD, [ids.trip1, ids.ganesh, 'CASH', 34, L([ids.bread, 1, 0])])).toMatch('OVERPAID');
+    expect(await errOf(S1, SD, [ids.trip1, ids.ganesh, 'CASH', 1, L([ids.plate, 0, 2])])).toMatch('OVERPAID');
+  });
+  it('negative bill (returns only) lowers the balance', async () => {
+    expect(await errOf(S1, SD, [ids.trip1, ids.ganesh, 'CASH', 0, L([ids.plate, 0, 2])])).toBe('NO ERROR');
+    expect(await bal(ids.ganesh)).toBe(-48);
+  });
+  it('expired return of an item not loaded today, priced at today\'s item price', async () => {
+    const r = await runAs<{ id: string }>(db, S1, SD, [ids.trip1, ids.anbu, 'CASH', 1193, L([ids.bread, 1, 0], [ids.cone, 0, 1])]);
+    expect(r.err).toBeUndefined();
+    ids.dAnbu = r.rows![0].id;
+    expect(await bal(ids.anbu)).toBe(1200 + 33 - 40 - 1193);
+  });
+  it('salesman cannot write tables directly', async () => {
+    expect(await errOf(S1, `insert into public.deliveries (trip_id, shop_id, payment_mode, amount_received, net_bill, prev_balance, new_balance)
+      values ($1,$2,'CASH',0,0,0,0)`, [ids.trip1, ids.murugan])).toMatch(/permission denied/);
+    await runAs(db, S1, 'update public.shops set balance = 0 where id = $1', [ids.lakshmi]); // RLS: 0 rows
+    expect(await bal(ids.lakshmi)).toBe(148);
+  });
+});
+
+describe('edit_delivery / cancel_delivery', () => {
+  const conePrice = async () => (await one<{ p: number }>(
+    'select price_snapshot p from public.delivery_items where delivery_id = $1 and product_id = $2', [ids.dAnbu, ids.cone])).p;
+
+  it('edit: its own old items go back on the truck first', async () => {
+    // 40 loaded − 6 (Lakshmi) − 1 (Anbu) = 33 available for this entry (its own 8 count as back on the truck)
+    expect(await errOf(S1, ED, [ids.d1, 'CASH', 0, L([ids.bread, 34, 0])])).toMatch('NOT_ENOUGH_STOCK');
+  });
+  it('edit keeps the entry in place and recomputes the balance', async () => {
+    const before = await one<{ delivered_at: Date }>('select delivered_at from public.deliveries where id = $1', [ids.d1]);
+    expect(await errOf(S1, ED, [ids.d1, 'CASH', 661, L([ids.bread, 20, 0])])).toMatch('OVERPAID');
+    expect(await errOf(S1, ED, [ids.d1, 'CASH', 0, L([ids.bread, 20, 0])])).toBe('NO ERROR');
+    const after = await one<{ delivered_at: Date; prev_balance: number; new_balance: number }>(
+      'select delivered_at, prev_balance, new_balance from public.deliveries where id = $1', [ids.d1]);
+    expect(+after.delivered_at).toBe(+before.delivered_at);
+    expect([after.prev_balance, after.new_balance]).toEqual([0, 660]);
+    expect(await bal(ids.murugan)).toBe(660);
+  });
+  it('edit keeps the price of a not-loaded item even if the item price changed', async () => {
+    await db.exec(`update public.products set price = 45 where name_en = 'Cone'`);
+    expect(await errOf(S1, ED, [ids.dAnbu, 'CASH', 1193, L([ids.bread, 1, 0], [ids.cone, 0, 1])])).toBe('NO ERROR');
+    expect(await conePrice()).toBe(40);
+  });
+  it('cancel puts the balance back and is audit-logged', async () => {
+    expect(await errOf(S1, 'select public.cancel_delivery($1)', [ids.d2])).toBe('NO ERROR');
+    expect(await bal(ids.lakshmi)).toBe(450);
+    expect((await one<{ n: number }>(`select count(*)::int n from public.audit_log where action in ('edit_delivery','cancel_delivery')`)).n).toBe(3);
+  });
+});
+
+describe('add_shop', () => {
+  it('joins the trip route, flagged New, and becomes visible', async () => {
+    const r = await runAs<{ id: string }>(db, S1, `select public.add_shop($1,$2,$3,null,null,null,100) as id`, [ids.trip1, 'New Kadai', 'KK Nagar']);
+    expect(r.err).toBeUndefined();
+    const s = await one<{ route_id: string; is_new: boolean; balance: number }>('select route_id, is_new, balance from public.shops where id = $1', [r.rows![0].id]);
+    expect(s).toEqual({ route_id: ids.ashok, is_new: true, balance: 100 });
+    expect(await count(S1, 'shops')).toBe(5);
+    expect(await errOf(S1, `select public.add_shop($1,'X',' ')`, [ids.trip1])).toMatch('NEED_AREA');
+  });
+});
+
+describe('send_settlement', () => {
+  it('validates notes and expense reasons', async () => {
+    expect(await errOf(S1, SS, [ids.trip1, '{"2000":1}', 0, '[]'])).toMatch('BAD_DENOMINATIONS');
+    expect(await errOf(S1, SS, [ids.trip1, '{}', 0, '[{"amount":50}]'])).toMatch('NEED_EXPENSE_TAG');
+  });
+  it('computes difference = counted + expenses − (opening + cash)', async () => {
+    // expected = 500 + 1193 (Anbu cash) = 1693; counted = 500 + 2×100 + 15 = 715; expenses 100
+    const r = await runAs<{ diff: number }>(db, S1, SS, [ids.trip1, '{"500":1,"100":2}', 15, '[{"amount":100,"tag":"DIESEL"},{"amount":0,"tag":""}]']);
+    expect(r.err).toBeUndefined();
+    expect(r.rows![0].diff).toBe(715 + 100 - 1693);
+    expect((await one<{ status: string }>('select status from public.trips where id = $1', [ids.trip1])).status).toBe('SENT');
+    expect((await one<{ n: number }>('select count(*)::int n from public.settlement_expenses')).n).toBe(1);
+  });
+  it('after SENT the salesman is locked out', async () => {
+    expect(await errOf(S1, SS, [ids.trip1, '{}', 0, '[]'])).toMatch('TRIP_LOCKED');
+    expect(await errOf(S1, SD, [ids.trip1, ids.ganesh, 'CASH', 0, L([ids.bread, 1, 0])])).toMatch('TRIP_LOCKED');
+  });
+});
+
+describe('admin after SENT, close_trip', () => {
+  it('admin may still change entries; expected cash and difference follow', async () => {
+    expect(await errOf(ADMIN, ED, [ids.d1, 'CASH', 660, L([ids.bread, 20, 0])])).toBe('NO ERROR');
+    const st = await one<{ expected_cash: number; difference: number }>('select expected_cash, difference from public.settlements where trip_id = $1', [ids.trip1]);
+    expect(st).toEqual({ expected_cash: 500 + 1193 + 660, difference: 715 + 100 - (500 + 1193 + 660) });
+  });
+  it('only admin closes; SETTLED is locked for everyone', async () => {
+    expect(await errOf(S1, 'select public.close_trip($1)', [ids.trip1])).toMatch('NOT_ALLOWED');
+    expect(await errOf(ADMIN, 'select public.close_trip($1)', [ids.trip1])).toBe('NO ERROR');
+    expect(await errOf(ADMIN, 'select public.close_trip($1)', [ids.trip1])).toMatch('TRIP_LOCKED');
+    expect(await errOf(ADMIN, ED, [ids.d1, 'CASH', 0, L([ids.bread, 1, 0])])).toMatch('TRIP_LOCKED');
+  });
+});
+
+describe('master data', () => {
+  it('is never hard-deleted', async () => {
+    expect(await errOf(ADMIN, 'delete from public.products where id = $1', [ids.cone])).toMatch(/permission denied/);
+  });
+  it('a price change does not touch old trips', async () => {
+    expect(await errOf(ADMIN, 'update public.products set price = 35 where id = $1', [ids.bread])).toBe('NO ERROR');
+    expect((await one<{ p: number }>('select price_snapshot p from public.trip_load where trip_id = $1 and product_id = $2', [ids.trip1, ids.bread])).p).toBe(33);
+  });
+  it('salesman phone changes only through the server (secret key)', async () => {
+    expect(await errOf(ADMIN, 'update public.salesmen set phone = $2 where id = $1', [ids.karthik, '9999999999'])).toMatch(/permission denied/);
+    expect(await errOf(ADMIN, `update public.salesmen set name = 'Karthik K' where id = $1`, [ids.karthik])).toBe('NO ERROR');
+  });
+  it('salesman cannot edit items or routes', async () => {
+    await runAs(db, S1, 'update public.products set price = 1 where id = $1', [ids.bread]);
+    expect((await one<{ price: number }>('select price from public.products where id = $1', [ids.bread])).price).toBe(35);
+    expect(await errOf(S1, `select public.save_route(null,'x','{}')`)).toMatch('NOT_ALLOWED');
+  });
+  it('save_route moves ticked shops onto the route', async () => {
+    const r = await runAs<{ id: string }>(db, ADMIN, 'select public.save_route($1,$2,$3::uuid[]) as id', [null, 'KK Nagar', `{${ids.ganesh}}`]);
+    expect(r.err).toBeUndefined();
+    expect((await one<{ route_id: string }>('select route_id from public.shops where id = $1', [ids.ganesh])).route_id).toBe(r.rows![0].id);
+  });
+});

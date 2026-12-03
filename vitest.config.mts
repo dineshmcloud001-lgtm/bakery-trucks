@@ -9,7 +9,7 @@ const lowerCaseDrive = /^[a-z]:/.test(process.cwd());
 
 export default defineConfig({
   test: {
-    include: ['lib/**/*.test.ts', 'app/**/*.test.ts'],
+    include: ['lib/**/*.test.ts', 'app/**/*.test.ts', 'supabase/tests/**/*.test.ts'],
     ...(lowerCaseDrive ? { pool: 'vmThreads' as const } : {}),
   },
 });
