@@ -107,6 +107,7 @@ export const en = {
   notVisited: 'Shops not visited',
   logoutQ: 'Log out from this phone? Saved shops stay safe.',
   yesLogout: 'Yes, log out',
+  owedToShop: 'Owed to shop', // negative balance: returns were worth more than the shop owed
   // errors from the server (RPC error codes, see lib/rpc-errors.ts)
   err_NOT_ENOUGH_STOCK: 'Not enough stock on the truck for this item.',
   err_OVERPAID: 'Money received is more than the total to collect.',

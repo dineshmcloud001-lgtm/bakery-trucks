@@ -48,6 +48,7 @@ export const TA = {
   mode: ta.mode, // பணம் வகை
   cash: ta.cashMode, // ரொக்கம்
   bal: ta.bal, // பாக்கி
+  owedToShop: ta.owedToShop, // கடைக்கு தர வேண்டியது (negative balance)
 
   // trip
   route: ta.route, // வழி

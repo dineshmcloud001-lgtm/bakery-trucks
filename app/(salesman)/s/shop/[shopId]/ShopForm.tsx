@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import * as calc from '@/lib/calc';
 import { dict, fill, type Lang, type TKey } from '@/lib/i18n';
-import { inr, toInt } from '@/lib/format';
+import { balanceParts, balanceText, inr, toInt } from '@/lib/format';
 import { Stepper } from '@/components/ui/Stepper';
 import { Confirm } from '@/components/ui/Sheet';
 import { SHeader } from '../../SHeader';
@@ -168,9 +168,9 @@ export default function ShopForm(p: ShopFormProps) {
         )}
 
         <div className="sum">
-          <div><span>{t.prevBal}</span><b>{inr(p.prevBalance)}</b></div>
+          <Row cls="" parts={balanceParts(p.prevBalance, t.prevBal, t.owedToShop)} />
           <div><span>{t.bill}</span><b>{inr(bill)}</b></div>
-          <div className="tot"><span>{t.due}</span><b>{inr(due)}</b></div>
+          <Row cls="tot" parts={balanceParts(due, t.due, t.owedToShop)} />
         </div>
 
         <h3>{t.mode}</h3>
@@ -187,7 +187,7 @@ export default function ShopForm(p: ShopFormProps) {
         <input id="recv" className="bigin" inputMode="numeric" placeholder="0" value={draft.received}
           onChange={(e) => { setErr(null); setDraft((d) => ({ ...d, received: e.target.value.replace(/\D/g, '').slice(0, 9) })); }} />
 
-        <div className="sum"><div className="tot"><span>{t.newBal}</span><b>{inr(balanceAfter)}</b></div></div>
+        <div className="sum"><Row cls="tot" parts={balanceParts(balanceAfter, t.newBal, t.owedToShop)} /></div>
 
         {err && <p className="err" role="alert">{t[err]}</p>}
         {p.deliveryId && <button type="button" className="rmv" onClick={() => setAsk('remove')}>↶ {t.removeEntry}</button>}
@@ -196,7 +196,7 @@ export default function ShopForm(p: ShopFormProps) {
 
       {ask === 'save' && (
         <Confirm ok busy={busy} yes={t.yesSave} no={t.no} onYes={commit} onNo={() => setAsk(null)}
-          text={`${t.bill} ${inr(bill)} · ${modeName} ${inr(received)} · ${t.newBal} ${inr(balanceAfter)}. ${t.saveQ}`} />
+          text={`${t.bill} ${inr(bill)} · ${modeName} ${inr(received)} · ${balanceText(balanceAfter, t.newBal, t.owedToShop)}. ${t.saveQ}`} />
       )}
       {ask === 'remove' && (
         <Confirm busy={busy} yes={t.yesUndo} no={t.no} onYes={remove} onNo={() => setAsk(null)}
@@ -204,4 +204,9 @@ export default function ShopForm(p: ShopFormProps) {
       )}
     </div>
   );
+}
+
+/** One label / amount line of a money summary box. */
+function Row({ cls, parts: [label, amount] }: { cls: string; parts: [string, string] }) {
+  return <div className={cls || undefined}><span>{label}</span><b>{amount}</b></div>;
 }

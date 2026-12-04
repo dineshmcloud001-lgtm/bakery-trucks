@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { Suspense } from 'react';
 import { dict, type Dict, type Lang } from '@/lib/i18n';
-import { inr } from '@/lib/format';
+import { balanceText, inr } from '@/lib/format';
 import { niceDate } from '@/lib/dates';
 import type { TripView } from '@/lib/trip-view';
 import { loadSalesmanDay } from './data';
@@ -55,7 +55,7 @@ async function Home({ searchParams }: { searchParams: Promise<Record<string, str
           <Link key={x.id} className="shop" href={`/s/shop/${x.id}`}>
             <span>
               <b>🏪 {x.name}{x.is_new && <span className="tag">{t.newTag}</span>}</b>
-              <small>{x.area}{x.balance ? <> · <span className="due">{t.bal} {inr(x.balance)}</span></> : null}</small>
+              <small>{x.area}{x.balance ? <> · <span className={x.balance > 0 ? 'due' : undefined}>{balanceText(x.balance, t.bal, t.owedToShop)}</span></> : null}</small>
             </span>
             <span className="go" aria-hidden="true">→</span>
           </Link>
@@ -71,7 +71,7 @@ async function Home({ searchParams }: { searchParams: Promise<Record<string, str
               <span className="ck" aria-hidden="true">✔</span>
               <span>
                 <b>{d.shopName}</b>
-                <small>{inr(d.bill)} · {modeName(d.mode)} {inr(d.received)} · {t.bal} {inr(d.newBalance)}</small>
+                <small>{inr(d.bill)} · {modeName(d.mode)} {inr(d.received)} · {balanceText(d.newBalance, t.bal, t.owedToShop)}</small>
               </span>
               <Link className="eb" href={`/s/shop/${d.shopId}`} aria-label={`${t.edit} ${d.shopName}`}>✎ {t.edit}</Link>
             </div>

@@ -4,7 +4,7 @@ import { Suspense } from 'react';
 import { requireAdmin } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { todayIST } from '@/lib/dates';
-import { fmtPhone, inr } from '@/lib/format';
+import { balanceText, fmtPhone, inr } from '@/lib/format';
 import type { DriverRow, ProductRow, RouteRow, SalesmanRow, ShopRow, TruckRow } from '@/lib/types';
 import { BackArrow } from '@/components/ui/Icons';
 import { KINDS, isKind, type Kind, type ManageRow } from '../kinds';
@@ -110,7 +110,7 @@ async function loadRows(kind: Kind): Promise<{
         routes: allRoutes,
         rows: ((data ?? []) as ShopRow[]).map((x) => ({
           id: x.id, active: x.active, main: x.name, isNew: x.is_new,
-          sub: `${x.area} · ${(x.route_id && routeName.get(x.route_id)) || 'No route'} · ${TA.bal} ${inr(x.balance)}`,
+          sub: `${x.area} · ${(x.route_id && routeName.get(x.route_id)) || 'No route'} · ${balanceText(x.balance, TA.bal, TA.owedToShop)}`,
           values: {
             name: x.name, area: x.area, route_id: s(x.route_id), owner: s(x.owner), phone: fmtPhone(x.phone),
             landmark: s(x.landmark), balance: s(x.balance),
