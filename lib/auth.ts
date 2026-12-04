@@ -26,20 +26,17 @@ export const getMe = cache(async (): Promise<Me | null> => {
   const userId = data?.claims?.sub;
   if (!userId) return null;
 
+  // One round trip: the profile plus its salesman row (joined), not two queries in a row.
   const { data: profile } = await supabase
     .from('profiles')
-    .select('role, salesman_id')
+    .select('role, salesmen(id, name, active)')
     .eq('id', userId)
     .maybeSingle();
   if (!profile) return null;
   if (profile.role === 'ADMIN') return { userId, role: 'ADMIN' };
 
-  // RLS shows a salesman their own row only while they are active.
-  const { data: salesman } = await supabase
-    .from('salesmen')
-    .select('id, name, active')
-    .eq('id', profile.salesman_id)
-    .maybeSingle();
+  // RLS shows a salesman their own row only while they are active (otherwise the join is null).
+  const salesman = profile.salesmen as unknown as { id: string; name: string; active: boolean } | null;
   if (!salesman?.active) return null;
   return { userId, role: 'SALESMAN', salesmanId: salesman.id, name: salesman.name };
 });
