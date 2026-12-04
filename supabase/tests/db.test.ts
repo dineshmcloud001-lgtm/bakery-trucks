@@ -7,8 +7,8 @@ import type { PGlite } from '@electric-sql/pglite';
 import { createTestDb, runAs, runAsService } from './harness';
 
 const ADMIN = '00000000-0000-0000-0000-00000000000a';
-const S1 = '00000000-0000-0000-0000-000000000001'; // Karthik
-const S2 = '00000000-0000-0000-0000-000000000002'; // Suresh
+const S1 = '00000000-0000-0000-0000-000000000001'; // Sivakumar
+const S2 = '00000000-0000-0000-0000-000000000002'; // Raja
 
 let db: PGlite;
 const ids: Record<string, string> = {};
@@ -31,8 +31,8 @@ beforeAll(async () => {
   db = await createTestDb();
   await db.exec(`
     insert into auth.users (id) values ('${ADMIN}'), ('${S1}'), ('${S2}');
-    update public.salesmen set user_id = '${S1}' where phone = '9840222001';
-    update public.salesmen set user_id = '${S2}' where phone = '9840222002';
+    update public.salesmen set user_id = '${S1}' where phone = '6382894087';
+    update public.salesmen set user_id = '${S2}' where phone = '9940763338';
     insert into public.profiles (id, role) values ('${ADMIN}', 'ADMIN');
     insert into public.profiles (id, role, salesman_id)
       select user_id, 'SALESMAN', id from public.salesmen where user_id is not null;
@@ -40,14 +40,14 @@ beforeAll(async () => {
   const get = async (key: string, table: string, col: string, val: string) => {
     ids[key] = (await one<{ id: string }>(`select id from public.${table} where ${col} = $1`, [val])).id;
   };
-  await get('truck1', 'trucks', 'number', 'TN 09 AB 3453');
-  await get('truck2', 'trucks', 'number', 'TN 09 CD 1178');
+  await get('truck1', 'trucks', 'number', 'TN 88 L 1578');
+  await get('truck2', 'trucks', 'number', 'TN 88 K 9453');
   await get('ashok', 'routes', 'name', 'Ashok Nagar');
   await get('vada', 'routes', 'name', 'Vadapalani');
-  await get('ravi', 'drivers', 'name', 'Ravi');
-  await get('senthil', 'drivers', 'name', 'Senthil');
-  await get('karthik', 'salesmen', 'name', 'Karthik');
-  await get('suresh', 'salesmen', 'name', 'Suresh');
+  await get('karthiMech', 'drivers', 'name', 'Karthi Mechanic');
+  await get('sathish', 'drivers', 'name', 'Sathish');
+  await get('sivakumar', 'salesmen', 'name', 'Sivakumar');
+  await get('raja', 'salesmen', 'name', 'Raja');
   await get('bread', 'products', 'name_en', 'Bread');
   await get('plate', 'products', 'name_en', 'Plate Bun');
   await get('cone', 'products', 'name_en', 'Cone');
@@ -71,11 +71,11 @@ describe('seed and access before any trip', () => {
 describe('create_trip', () => {
   const items = () => JSON.stringify([{ product_id: ids.bread, qty: 40 }, { product_id: ids.plate, qty: 30 }, { product_id: ids.cone, qty: 0 }]);
   it('only admin; at least one item', async () => {
-    expect(await errOf(S1, CT, [ids.truck1, ids.ashok, ids.ravi, ids.karthik, 500, items()])).toMatch('NOT_ALLOWED');
-    expect(await errOf(ADMIN, CT, [ids.truck1, ids.ashok, ids.ravi, ids.karthik, 500, '[]'])).toMatch('NEED_ITEM');
+    expect(await errOf(S1, CT, [ids.truck1, ids.ashok, ids.karthiMech, ids.sivakumar, 500, items()])).toMatch('NOT_ALLOWED');
+    expect(await errOf(ADMIN, CT, [ids.truck1, ids.ashok, ids.karthiMech, ids.sivakumar, 500, '[]'])).toMatch('NEED_ITEM');
   });
   it('creates a trip dated today in India, ignoring qty 0 lines', async () => {
-    const r = await runAs<{ id: string }>(db, ADMIN, CT, [ids.truck1, ids.ashok, ids.ravi, ids.karthik, 500, items()]);
+    const r = await runAs<{ id: string }>(db, ADMIN, CT, [ids.truck1, ids.ashok, ids.karthiMech, ids.sivakumar, 500, items()]);
     expect(r.err).toBeUndefined();
     ids.trip1 = r.rows![0].id;
     expect((await one<{ n: number }>('select count(*)::int n from public.trip_load where trip_id = $1', [ids.trip1])).n).toBe(2);
@@ -83,10 +83,10 @@ describe('create_trip', () => {
     expect((await one<{ d: string }>(`select to_char(trip_date,'YYYY-MM-DD') d from public.trips where id = $1`, [ids.trip1])).d).toBe(istToday);
   });
   it('one trip per truck, route, salesman and driver per day', async () => {
-    expect(await errOf(ADMIN, CT, [ids.truck1, ids.vada, ids.senthil, ids.suresh, 0, items()])).toMatch('TRUCK_HAS_TRIP');
-    expect(await errOf(ADMIN, CT, [ids.truck2, ids.ashok, ids.senthil, ids.suresh, 0, items()])).toMatch('ROUTE_HAS_TRIP');
-    expect(await errOf(ADMIN, CT, [ids.truck2, ids.vada, ids.senthil, ids.karthik, 0, items()])).toMatch('SALESMAN_HAS_TRIP');
-    expect(await errOf(ADMIN, CT, [ids.truck2, ids.vada, ids.ravi, ids.suresh, 0, items()])).toMatch('DRIVER_HAS_TRIP');
+    expect(await errOf(ADMIN, CT, [ids.truck1, ids.vada, ids.sathish, ids.raja, 0, items()])).toMatch('TRUCK_HAS_TRIP');
+    expect(await errOf(ADMIN, CT, [ids.truck2, ids.ashok, ids.sathish, ids.raja, 0, items()])).toMatch('ROUTE_HAS_TRIP');
+    expect(await errOf(ADMIN, CT, [ids.truck2, ids.vada, ids.sathish, ids.sivakumar, 0, items()])).toMatch('SALESMAN_HAS_TRIP');
+    expect(await errOf(ADMIN, CT, [ids.truck2, ids.vada, ids.karthiMech, ids.raja, 0, items()])).toMatch('DRIVER_HAS_TRIP');
   });
 });
 
@@ -232,8 +232,8 @@ describe('master data', () => {
     expect((await one<{ p: number }>('select price_snapshot p from public.trip_load where trip_id = $1 and product_id = $2', [ids.trip1, ids.bread])).p).toBe(33);
   });
   it('salesman phone changes only through the server (secret key)', async () => {
-    expect(await errOf(ADMIN, 'update public.salesmen set phone = $2 where id = $1', [ids.karthik, '9999999999'])).toMatch(/permission denied/);
-    expect(await errOf(ADMIN, `update public.salesmen set name = 'Karthik K' where id = $1`, [ids.karthik])).toBe('NO ERROR');
+    expect(await errOf(ADMIN, 'update public.salesmen set phone = $2 where id = $1', [ids.sivakumar, '9999999999'])).toMatch(/permission denied/);
+    expect(await errOf(ADMIN, `update public.salesmen set name = 'Sivakumar K' where id = $1`, [ids.sivakumar])).toBe('NO ERROR');
   });
   it('salesman cannot edit items or routes', async () => {
     await runAs(db, S1, 'update public.products set price = 1 where id = $1', [ids.bread]);

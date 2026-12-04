@@ -1,7 +1,8 @@
 /**
  * Creates the login users that supabase/seed.sql can't (their passwords need PIN_PEPPER):
  *   • the admin (SEED_ADMIN_EMAIL / SEED_ADMIN_PASSWORD)
- *   • the 5 sample salesmen, PINs 1111 … 5555
+ *   • the 6 salesmen from seed.sql, dev PINs 1111 … 6666 (local testing only:
+ *     set each salesman's real PIN in Manage before going live)
  * Run after `npm run db:reset`:   npm run seed:users      (reads .env.local)
  * Safe to run again: existing logins are updated, not duplicated.
  */
@@ -9,11 +10,12 @@ import { createClient } from '@supabase/supabase-js';
 import { upsertSalesmanLogin } from '../lib/salesman-login';
 
 const SAMPLE_PINS: Record<string, string> = {
-  '9840222001': '1111', // Karthik
-  '9840222002': '2222', // Suresh
-  '9840222003': '3333', // Vijay
-  '9840222004': '4444', // Mani
-  '9840222005': '5555', // Bala
+  '6382894087': '1111', // Sivakumar
+  '9940763338': '2222', // Raja
+  '9486125687': '3333', // Murugan
+  '6383143624': '4444', // Karthikeyan
+  '9865828733': '5555', // Ravi
+  '9944609236': '6666', // Vijay
 };
 
 function env(name: string): string {
@@ -56,12 +58,12 @@ async function main() {
     const pin = SAMPLE_PINS[s.phone];
     if (!pin) continue;
     await upsertSalesmanLogin(admin, pepper, s, pin);
-    console.log(`salesman  ${s.name.padEnd(8)} phone ${s.phone}  PIN ${pin}`);
+    console.log(`salesman  ${s.name.padEnd(11)} phone ${s.phone}  PIN ${pin}`);
     done++;
   }
   if (!done) {
     console.warn(
-      'No sample salesmen found. Load supabase/seed.sql first (SQL Editor, or `npx supabase db push --include-seed`), then run this again.',
+      'No seeded salesmen found. Load supabase/seed.sql first (SQL Editor, or `npx supabase db push --include-seed`), then run this again.',
     );
   }
 }

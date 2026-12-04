@@ -1,13 +1,14 @@
 -- =====================================================================
 -- Seed data (from the paper load sheet + the prototype's sample data).
 -- Runs automatically on `supabase db reset` (local development only).
--- For production, run the Items block once by hand; trucks, people, routes
--- and shops are samples to be replaced with the real ones in Manage.
+-- For production, run the Items and Trucks/Drivers/Salesmen blocks once by
+-- hand; routes and shops are samples to be replaced with the real ones in Manage.
 --
 -- Login users are NOT created here: their passwords need PIN_PEPPER, which
 -- must never be in SQL. Run `npm run seed:users` after this
--- (scripts/seed-users.ts): it creates the admin and the 5 salesman logins
--- (PINs 1111, 2222, 3333, 4444, 5555) and their profiles rows.
+-- (scripts/seed-users.ts): it creates the admin and the 6 salesman logins
+-- (dev PINs 1111 … 6666; set real PINs in Manage before going live) and
+-- their profiles rows.
 -- =====================================================================
 
 -- Items (English · Tamil · price ₹ · sort order)
@@ -36,19 +37,32 @@ insert into public.products (name_en, name_ta, price, sort_order) values
   ('Mixture 16',          'மிக்சர் 16',            16, 22),
   ('₹80 Mixture',         '80 Rs மிக்சர்',          80, 23);
 
+-- Trucks, drivers and salesmen: the real ones (owner's handwritten list, 4 Dec 2026).
+-- The sheet pairs them as below, but pairing is not stored: the admin picks
+-- truck, driver and salesman on each day's Create Trip.
+--   TN 88 L 1578 · Karthi Mechanic · Sivakumar
+--   TN 88 K 9453 · Sathish         · Raja
+--   TN 88 J 4663 · Vignesh         · Murugan
+--   TN 88 J 9825 · Karthi Egg      · Karthikeyan
+--   TN 88 P 4054 · Thangadurai     · Ravi
+--   TN 88 J 2020 · Veeramalai      · Vijay
+
 -- Trucks
 insert into public.trucks (number) values
-  ('TN 09 AB 3453'), ('TN 09 CD 1178'), ('TN 09 EF 5521'), ('TN 09 GH 7740'), ('TN 09 JK 2086');
+  ('TN 88 L 1578'), ('TN 88 K 9453'), ('TN 88 J 4663'),
+  ('TN 88 J 9825'), ('TN 88 P 4054'), ('TN 88 J 2020');
 
--- Drivers
+-- Drivers (two are called Karthi; the sheet tells them apart as "mechanic" and "Egg")
 insert into public.drivers (name, phone) values
-  ('Ravi', '9840111001'), ('Senthil', '9840111002'), ('Prakash', '9840111003'),
-  ('Muthu', '9840111004'), ('Arjun', '9840111005');
+  ('Karthi Mechanic', '9865651739'), ('Sathish',     '8778320156'),
+  ('Vignesh',         '9087167981'), ('Karthi Egg',  '9363972202'),
+  ('Thangadurai',     '8668182306'), ('Veeramalai',  '9626783125');
 
--- Salesmen (login phone; seed-users.ts creates their logins and PINs)
+-- Salesmen (login phone; seed-users.ts creates their logins and dev PINs)
 insert into public.salesmen (name, phone) values
-  ('Karthik', '9840222001'), ('Suresh', '9840222002'), ('Vijay', '9840222003'),
-  ('Mani', '9840222004'), ('Bala', '9840222005');
+  ('Sivakumar',   '6382894087'), ('Raja',  '9940763338'),
+  ('Murugan',     '9486125687'), ('Karthikeyan', '6383143624'),
+  ('Ravi',        '9865828733'), ('Vijay', '9944609236');
 
 -- Routes
 insert into public.routes (name) values ('Ashok Nagar'), ('Vadapalani'), ('Porur');
