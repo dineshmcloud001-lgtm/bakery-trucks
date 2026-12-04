@@ -8,9 +8,9 @@ import { Sheet } from '@/components/ui/Sheet';
 import { BackArrow } from '@/components/ui/Icons';
 import { closeTrip } from './actions';
 import { NotVisitedList } from './ShopsSheet';
+import { TA, modeWord } from '@/lib/i18n/admin-ta';
 
 const STATUS_WORD = { ON_ROUTE: 'On Road', SENT: 'Back', SETTLED: 'Closed' } as const;
-const TAG_WORD: Record<string, string> = { DIESEL: 'Diesel', FOOD: 'Food', TOLL: 'Toll', OTHER: 'Other' };
 
 /** Per truck, today: items, money, cash result, visited / not visited. When SENT: close the trip. */
 export function ReportSheet({ number, trip, today, onClose, onClosed }: {
@@ -53,11 +53,11 @@ export function ReportSheet({ number, trip, today, onClose, onClosed }: {
         {back}
       </>}
     >
-      <h4>Items</h4>
+      <h4>{TA.items}</h4>
       <div className="scroll">
         <table>
           {/* Column names as on the paper load sheet */}
-          <thead><tr><th>Item</th><th className="n">எடுத்தது</th><th className="n">சேல்ஸ்</th><th className="n">ரிட்டன்</th><th className="n">மீதி</th></tr></thead>
+          <thead><tr><th>{TA.item}</th><th className="n">{TA.taken}</th><th className="n">{TA.given}</th><th className="n">{TA.back}</th><th className="n">{TA.left}</th></tr></thead>
           <tbody>
             {trip.items.map((it) => (
               <tr key={it.id}>
@@ -68,49 +68,49 @@ export function ReportSheet({ number, trip, today, onClose, onClosed }: {
           </tbody>
           <tfoot>
             <tr>
-              <td>Total</td><td className="n">{sumItems('loaded')}</td><td className="n">{sumItems('given')}</td>
+              <td>{TA.total}</td><td className="n">{sumItems('loaded')}</td><td className="n">{sumItems('given')}</td>
               <td className="n">{sumItems('back')}</td><td className="n">{sumItems('left')}</td>
             </tr>
           </tfoot>
         </table>
       </div>
 
-      <h4>Money</h4>
+      <h4>{TA.money}</h4>
       <div className="kv">
-        <span>Load value</span><b>{inr(trip.loadValue)}</b>
-        <span>Sales (net bills)</span><b>{inr(trip.sales)}</b>
-        <span>Opening cash</span><b>{inr(trip.openingCash)}</b>
-        <span>Cash collected</span><b>{inr(trip.cash)}</b>
-        <span>GPay collected</span><b>{inr(trip.gpay)}</b>
-        <span>Credit added to shops</span><b>{inr(trip.creditAdded)}</b>
-        <span>Expected cash</span><b>{inr(trip.expected)}</b>
+        <span>{TA.loadValue}</span><b>{inr(trip.loadValue)}</b>
+        <span>{TA.sales}</span><b>{inr(trip.sales)}</b>
+        <span>{TA.opening}</span><b>{inr(trip.openingCash)}</b>
+        <span>{TA.cashIn}</span><b>{inr(trip.cash)}</b>
+        <span>{TA.gpayIn}</span><b>{inr(trip.gpay)}</b>
+        <span>{TA.credit}</span><b>{inr(trip.creditAdded)}</b>
+        <span>{TA.expected}</span><b>{inr(trip.expected)}</b>
         {st && <>
-          <span>Counted cash</span><b>{inr(st.counted)}</b>
-          <span>Expenses ({st.expenses.map((e) => `${TAG_WORD[e.tag] ?? e.tag} ${inr(e.amount)}`).join(', ') || 'none'})</span><b>{inr(st.expensesTotal)}</b>
+          <span>{TA.counted}</span><b>{inr(st.counted)}</b>
+          <span>{TA.expenses} ({st.expenses.map((e) => `${TA.tags[e.tag] ?? e.tag} ${inr(e.amount)}`).join(', ') || TA.none})</span><b>{inr(st.expensesTotal)}</b>
         </>}
       </div>
       {result
-        ? result.kind === 'TALLY' ? <div className="res ok">✔ Cash tallies</div>
-          : result.kind === 'SHORT' ? <div className="res sh">Shortage {inr(result.amount)}</div>
-          : <div className="res ex">Excess {inr(result.amount)}</div>
+        ? result.kind === 'TALLY' ? <div className="res ok">{TA.tally}</div>
+          : result.kind === 'SHORT' ? <div className="res sh">{TA.short} {inr(result.amount)}</div>
+          : <div className="res ex">{TA.extra} {inr(result.amount)}</div>
         : <p className="rt">Cash result shows after the salesman sends end of day.</p>}
 
-      <h4 className="h-v">✔ Visited ({trip.visited.length})</h4>
+      <h4 className="h-v">✔ {TA.shopsDone} ({trip.visited.length})</h4>
       {trip.visited.length ? (
         <div className="scroll">
           <table>
-            <thead><tr><th>Shop</th><th className="n">Bill</th><th className="n">Paid</th><th>Mode</th><th className="n">Bal.</th></tr></thead>
+            <thead><tr><th>{TA.shop}</th><th className="n">{TA.bill}</th><th className="n">{TA.paid}</th><th>{TA.mode}</th><th className="n">{TA.bal}</th></tr></thead>
             <tbody>
               {trip.visited.map((d) => (
                 <tr key={d.deliveryId}>
                   <td>{d.shopName}</td><td className="n">{inr(d.bill)}</td><td className="n">{inr(d.received)}</td>
-                  <td>{d.mode === 'GPAY' ? 'GPay' : 'Cash'}</td><td className="n">{inr(d.newBalance)}</td>
+                  <td>{modeWord(d.mode)}</td><td className="n">{inr(d.newBalance)}</td>
                 </tr>
               ))}
             </tbody>
             <tfoot>
               <tr>
-                <td>Total</td><td className="n">{inr(sumVisited('bill'))}</td><td className="n">{inr(sumVisited('received'))}</td>
+                <td>{TA.total}</td><td className="n">{inr(sumVisited('bill'))}</td><td className="n">{inr(sumVisited('received'))}</td>
                 <td /><td className="n">{inr(sumVisited('newBalance'))}</td>
               </tr>
             </tfoot>
@@ -118,7 +118,7 @@ export function ReportSheet({ number, trip, today, onClose, onClosed }: {
         </div>
       ) : <div className="empty">No shops visited yet.</div>}
 
-      <h4 className="h-nv">⏳ Not visited ({trip.notVisited.length})</h4>
+      <h4 className="h-nv">⏳ {TA.notVisited} ({trip.notVisited.length})</h4>
       <NotVisitedList trip={trip} />
       <p className="rt">Date picker, PDF export and week/month views come in Phase 2.</p>
     </Sheet>

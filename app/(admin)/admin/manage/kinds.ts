@@ -1,4 +1,6 @@
 // The 6 master lists in Manage (SPEC-v2 §1). Shared by the pages and the edit sheet.
+// Business field labels in Tamil, technical ones (PIN, names per language, sort order) in English.
+import { TA } from '@/lib/i18n/admin-ta';
 
 export const KIND_KEYS = ['drivers', 'salesmen', 'trucks', 'routes', 'shops', 'items'] as const;
 export type Kind = (typeof KIND_KEYS)[number];
@@ -10,34 +12,34 @@ export interface Field { key: string; label: string; required?: boolean; type?: 
 export const KINDS: Record<Kind, { title: string; icon: string; one: string; table: string; fields: Field[] }> = {
   drivers: {
     title: 'Drivers', icon: '👤', one: 'Driver', table: 'drivers',
-    fields: [{ key: 'name', label: 'Name', required: true }, { key: 'phone', label: 'Phone', type: 'phone' }],
+    fields: [{ key: 'name', label: TA.name, required: true }, { key: 'phone', label: TA.phone, type: 'phone' }],
   },
   salesmen: {
     title: 'Salesmen', icon: '🧑‍💼', one: 'Salesman', table: 'salesmen',
     fields: [
-      { key: 'name', label: 'Name', required: true },
-      { key: 'phone', label: 'Phone (login)', required: true, type: 'phone' },
+      { key: 'name', label: TA.name, required: true },
+      { key: 'phone', label: `${TA.phone} (login)`, required: true, type: 'phone' },
       { key: 'pin', label: '4-digit PIN', type: 'pin' },
     ],
   },
   trucks: {
     title: 'Trucks', icon: '🚚', one: 'Truck', table: 'trucks',
-    fields: [{ key: 'number', label: 'Vehicle number', required: true }],
+    fields: [{ key: 'number', label: TA.vehicleNo, required: true }],
   },
   routes: {
     title: 'Routes', icon: '🗺️', one: 'Route', table: 'routes',
-    fields: [{ key: 'name', label: 'Route name', required: true }],
+    fields: [{ key: 'name', label: TA.routeName, required: true }],
   },
   shops: {
     title: 'Shops', icon: '🏪', one: 'Shop', table: 'shops',
     fields: [
-      { key: 'name', label: 'Shop name', required: true },
-      { key: 'area', label: 'Area', required: true },
-      { key: 'route_id', label: 'Route', required: true, type: 'route' },
-      { key: 'owner', label: 'Owner name' },
-      { key: 'phone', label: 'Phone', type: 'phone' },
-      { key: 'landmark', label: 'Landmark / address' },
-      { key: 'balance', label: 'Credit balance ₹', type: 'num' },
+      { key: 'name', label: TA.shopName, required: true },
+      { key: 'area', label: TA.area, required: true },
+      { key: 'route_id', label: TA.route, required: true, type: 'route' },
+      { key: 'owner', label: TA.owner },
+      { key: 'phone', label: TA.phone, type: 'phone' },
+      { key: 'landmark', label: TA.landmark },
+      { key: 'balance', label: TA.balanceRs, type: 'num' },
     ],
   },
   items: {
@@ -45,7 +47,7 @@ export const KINDS: Record<Kind, { title: string; icon: string; one: string; tab
     fields: [
       { key: 'name_en', label: 'English name', required: true },
       { key: 'name_ta', label: 'Tamil name' },
-      { key: 'price', label: 'Price ₹', required: true, type: 'num' },
+      { key: 'price', label: TA.priceRs, required: true, type: 'num' },
       { key: 'sort_order', label: 'Sort order', type: 'num' },
     ],
   },

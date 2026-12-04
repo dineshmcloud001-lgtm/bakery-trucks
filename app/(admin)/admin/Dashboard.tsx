@@ -6,6 +6,7 @@ import { niceDate } from '@/lib/dates';
 import type { TripView } from '@/lib/trip-view';
 import { useLiveRefresh } from '@/lib/use-live-refresh';
 import { useToast } from '@/components/ui/Toast';
+import { TA } from '@/lib/i18n/admin-ta';
 import { logout } from '@/app/login/actions';
 import { CreateTripSheet, type TripOptions } from './CreateTripSheet';
 import { ReportSheet } from './ReportSheet';
@@ -79,22 +80,22 @@ function TruckCard({ c, color, onOpen }: { c: TruckCardData; color: number; onOp
         <span className={`bdg ${st.cls}`}><i />{st.label}</span>
       </div>
       <div className="who">{tr ? `${tr.driverName} · ${tr.salesmanName}` : ' '}</div>
-      {tr && <div className="rtb"><span>🗺️ Route</span><b>{tr.routeName}</b></div>}
+      {tr && <div className="rtb"><span>🗺️ {TA.route}</span><b>{tr.routeName}</b></div>}
 
       {!tr ? (
         <div className="empty">No trip created for today.<br />Tap <b>Create Trip</b>.</div>
       ) : (
         <>
           <div className="stats">
-            <div><small>Sales</small><b>{inr(tr.sales)}</b></div>
-            <div><small>Cash collected</small><b>{inr(tr.cash)}</b></div>
+            <div><small>{TA.sales}</small><b>{inr(tr.sales)}</b></div>
+            <div><small>{TA.cashIn}</small><b>{inr(tr.cash)}</b></div>
           </div>
           <button className="pbtn" onClick={() => onOpen('shops')} aria-label="See visited and not visited shops">
-            <div className="prow"><span>Shops visited</span><b>{done} of {total} ›</b></div>
+            <div className="prow"><span>{TA.shopsDone}</span><b>{done} / {total} ›</b></div>
             <div className="bar"><i style={{ width: `${total ? Math.round((done / total) * 100) : 0}%` }} /></div>
             {notVisited
-              ? <small className="nv">{notVisited} not visited · tap to see</small>
-              : <small className="nv ok">All shops visited · tap to see</small>}
+              ? <small className="nv">{TA.notVisited}: {notVisited} · tap to see</small>
+              : <small className="nv ok">{TA.allVisited} · tap to see</small>}
           </button>
           {tr.status === 'SENT' && <div className="note">Salesman sent the day. Check the cash, then close the trip.</div>}
         </>

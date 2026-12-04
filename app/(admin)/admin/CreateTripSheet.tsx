@@ -6,6 +6,7 @@ import { Sheet } from '@/components/ui/Sheet';
 import { Stepper } from '@/components/ui/Stepper';
 import { BackArrow } from '@/components/ui/Icons';
 import { createTrip } from './actions';
+import { TA } from '@/lib/i18n/admin-ta';
 import type { TruckCardData } from './Dashboard';
 
 type Opt = { id: string; name: string; busy: boolean };
@@ -62,22 +63,22 @@ export function CreateTripSheet({ truck, options, today, onClose, onSaved }: {
       sub={niceDate(today)}
       onClose={onClose}
       footer={<>
-        <div className="lv">Load value <b>{inr(loadValue)}</b></div>
+        <div className="lv">{TA.loadValue} <b>{inr(loadValue)}</b></div>
         {err && <span className="err" role="alert">{err}</span>}
         <button className="btn ghost bkb" onClick={onClose}><BackArrow />Back</button>
         <button className="btn" onClick={save} disabled={pending}>{pending ? 'Saving…' : '✔ Save trip'}</button>
       </>}
     >
       <div className="g2">
-        {select('🗺️ Route', 'f-route', routeId, setRouteId, options.routes, (o) => `${o.name} (${(o as TripOptions['routes'][number]).shops} shops)`)}
-        {select('Driver', 'f-driver', driverId, setDriverId, options.drivers, (o) => o.name)}
-        {select('Salesman', 'f-salesman', salesmanId, setSalesmanId, options.salesmen, (o) => o.name)}
+        {select(`🗺️ ${TA.route}`, 'f-route', routeId, setRouteId, options.routes, (o) => `${o.name} (${(o as TripOptions['routes'][number]).shops} ${TA.shops})`)}
+        {select(TA.driver, 'f-driver', driverId, setDriverId, options.drivers, (o) => o.name)}
+        {select(TA.salesman, 'f-salesman', salesmanId, setSalesmanId, options.salesmen, (o) => o.name)}
         <div className="fld">
-          <label htmlFor="f-open">Opening cash for change ₹</label>
+          <label htmlFor="f-open">{TA.openingForChange}</label>
           <input id="f-open" className="t" inputMode="numeric" value={opening} onChange={(e) => setOpening(e.target.value.replace(/\D/g, ''))} />
         </div>
       </div>
-      <h4>Items to load</h4>
+      <h4>{TA.itemsToLoad}</h4>
       {options.items.length === 0 && <div className="empty">No active items. Add items in ⚙️ Manage → Items.</div>}
       {options.items.map((it) => (
         <div className="ir" key={it.id}>

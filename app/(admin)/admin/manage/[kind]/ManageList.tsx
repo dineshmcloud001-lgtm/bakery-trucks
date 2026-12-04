@@ -5,6 +5,7 @@ import { BackArrow } from '@/components/ui/Icons';
 import { useToast } from '@/components/ui/Toast';
 import { KINDS, type Kind, type ManageRow } from '../kinds';
 import { saveMaster, setActive } from '../actions';
+import { TA } from '@/lib/i18n/admin-ta';
 
 type Editing = { id: string | null; values: Record<string, string>; shopIds: string[]; isNew?: boolean };
 
@@ -122,7 +123,7 @@ export function ManageList({ kind, rows, routes, shops }: {
 
           {kind === 'routes' && (
             <>
-              <h4>Shops on this route</h4>
+              <h4>{TA.shopsOnRoute}</h4>
               {shops.filter((x) => x.active).map((x) => {
                 const on = editing.shopIds.includes(x.id);
                 const elsewhere = x.route_id && x.route_id !== editing.id && !on ? ` · now on ${routeName.get(x.route_id) ?? 'another route'}` : '';

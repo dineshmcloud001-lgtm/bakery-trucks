@@ -9,6 +9,7 @@ import type { DriverRow, ProductRow, RouteRow, SalesmanRow, ShopRow, TruckRow } 
 import { BackArrow } from '@/components/ui/Icons';
 import { KINDS, isKind, type Kind, type ManageRow } from '../kinds';
 import { ManageList } from './ManageList';
+import { TA } from '@/lib/i18n/admin-ta';
 
 const STATUS_WORD = { ON_ROUTE: 'On Road', SENT: 'Back', SETTLED: 'Closed' } as const;
 
@@ -90,7 +91,7 @@ async function loadRows(kind: Kind): Promise<{
           const active = on.filter((x) => x.active);
           return {
             id: r.id, active: r.active, main: r.name,
-            sub: `${active.length} shops: ${active.map((x) => x.name).join(', ')}`,
+            sub: `${active.length} ${TA.shops}: ${active.map((x) => x.name).join(', ')}`,
             values: { name: r.name }, shopIds: on.map((x) => x.id),
           };
         }),
@@ -109,7 +110,7 @@ async function loadRows(kind: Kind): Promise<{
         routes: allRoutes,
         rows: ((data ?? []) as ShopRow[]).map((x) => ({
           id: x.id, active: x.active, main: x.name, isNew: x.is_new,
-          sub: `${x.area} · ${(x.route_id && routeName.get(x.route_id)) || 'No route'} · Balance ${inr(x.balance)}`,
+          sub: `${x.area} · ${(x.route_id && routeName.get(x.route_id)) || 'No route'} · ${TA.bal} ${inr(x.balance)}`,
           values: {
             name: x.name, area: x.area, route_id: s(x.route_id), owner: s(x.owner), phone: fmtPhone(x.phone),
             landmark: s(x.landmark), balance: s(x.balance),

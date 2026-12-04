@@ -89,7 +89,7 @@ a { color: inherit }
 @keyframes bkb { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--am) 35%, transparent); filter: brightness(1.12) } }
 @keyframes bkn { 50% { opacity: .45 } }
 .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
-.stats div { background: color-mix(in srgb, var(--card) 72%, transparent); border-radius: 12px; padding: 8px 12px }
+.stats div { background: color-mix(in srgb, var(--card) 72%, transparent); border-radius: 12px; padding: 8px 12px; display: flex; flex-direction: column; justify-content: space-between }
 .stats small, .prow { display: flex; justify-content: space-between; color: var(--mut); font-size: 14px }
 .stats b { font-size: 20px; white-space: nowrap }
 .bar { height: 10px; border-radius: 9px; background: color-mix(in srgb, var(--ink) 12%, transparent); overflow: hidden; margin-top: 4px }
