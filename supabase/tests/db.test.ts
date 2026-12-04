@@ -4,7 +4,7 @@
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { PGlite } from '@electric-sql/pglite';
-import { createTestDb, runAs, runAsService } from './harness';
+import { createTestDb, runAs, runAsService, SEED_SQL } from './harness';
 
 const ADMIN = '00000000-0000-0000-0000-00000000000a';
 const S1 = '00000000-0000-0000-0000-000000000001'; // Sivakumar
@@ -59,6 +59,12 @@ describe('seed and access before any trip', () => {
   it('seeds 23 items and 12 shops', async () => {
     expect((await one<{ n: number }>('select count(*)::int n from public.products')).n).toBe(23);
     expect((await one<{ n: number }>('select count(*)::int n from public.shops')).n).toBe(12);
+  });
+  it('seed.sql can run again on a seeded database without errors or duplicates', async () => {
+    await db.exec(SEED_SQL);
+    for (const [table, n] of [['products', 23], ['trucks', 6], ['drivers', 6], ['salesmen', 6], ['routes', 3], ['shops', 12]] as const) {
+      expect((await one<{ n: number }>(`select count(*)::int n from public.${table}`)).n, table).toBe(n);
+    }
   });
   it('salesman with no trip sees items but no trips or shops; anon sees nothing', async () => {
     expect(await count(S1, 'trips')).toBe(0);

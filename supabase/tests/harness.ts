@@ -33,9 +33,11 @@ export async function createTestDb() {
   await db.exec(SUPABASE_STANDINS);
   const migrations = readdirSync(join(SUPABASE_DIR, 'migrations')).filter((f) => f.endsWith('.sql')).sort();
   for (const f of migrations) await db.exec(readFileSync(join(SUPABASE_DIR, 'migrations', f), 'utf8'));
-  await db.exec(readFileSync(join(SUPABASE_DIR, 'seed.sql'), 'utf8'));
+  await db.exec(SEED_SQL);
   return db;
 }
+
+export const SEED_SQL = readFileSync(join(SUPABASE_DIR, 'seed.sql'), 'utf8');
 
 export type Result<T = Record<string, unknown>> = { rows: T[]; err?: undefined } | { rows?: undefined; err: string };
 
