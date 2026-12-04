@@ -38,12 +38,28 @@ a { color: inherit }
 /* SPEC-v2 §5c: blessing line on every screen, small centred white text, stays on top while scrolling */
 .bless { position: sticky; top: 0; z-index: 50; height: 26px; display: flex; align-items: center; justify-content: center; background: var(--br); color: #fff; font-size: 12px; font-weight: 600; letter-spacing: .02em }
 
+/* login screens (salesman + admin): form centred on screen, faint bakery-items pattern behind it */
+.login { position: relative; isolation: isolate }
+.login::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: url(/bakery-bg.svg) 0 0 / 240px; opacity: .13 }
+@media (prefers-color-scheme: dark) { .login::before { opacity: .08 } }
+.S.login .sb { display: flex; flex-direction: column; justify-content: center; width: 100%; max-width: 420px; margin: 0 auto }
+.adm.login { min-height: calc(100dvh - 26px); display: flex; flex-direction: column; justify-content: center }
+.adm.login .ah { justify-content: center; text-align: center }
+.adm.login .ah .dt { justify-content: center }
+.lcard { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 20px 18px; box-shadow: 0 10px 30px rgba(42, 29, 20, .12) }
+
 /* ============================== admin ============================== */
 .adm { max-width: 1200px; margin: 0 auto; padding: 14px 14px 40px }
 .ah { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-bottom: 16px }
 .ah h2 { font-size: 28px }
 .ah .dt { color: var(--mut); width: 100%; display: flex; align-items: center; gap: 10px; margin-top: -2px }
 .ah .sp { margin-left: auto }
+/* dashboard header: live + date on the left, Manage / Logout on the right.
+   On a phone the two buttons sit on top as an equal-width pair. */
+.ah.dash { justify-content: space-between }
+.ah.dash .dt { width: auto; margin: 0; color: var(--ink); font-weight: 600; font-size: 17px }
+.hb { display: flex; gap: 10px; margin-left: auto }
+@media (max-width: 520px) { .hb { order: -1; width: 100%; display: grid; grid-template-columns: 1fr 1fr } }
 .live { display: inline-flex; align-items: center; gap: 6px; background: color-mix(in srgb, var(--gr) 16%, transparent); color: var(--gr); font-weight: 700; border-radius: 99px; padding: 2px 11px; font-size: 14px }
 .live i { width: 9px; height: 9px; border-radius: 50%; background: var(--gr); animation: p 1.6s infinite }
 .live.off { color: var(--gy); background: color-mix(in srgb, var(--gy) 16%, transparent) }
@@ -79,6 +95,10 @@ a { color: inherit }
 .bar { height: 10px; border-radius: 9px; background: color-mix(in srgb, var(--ink) 12%, transparent); overflow: hidden; margin-top: 4px }
 .bar i { display: block; height: 100%; background: var(--gr); transition: width .5s }
 .rt { font-size: 14px; color: var(--mut) }
+/* route on the truck card: big and easy to spot once a trip is created */
+.rtb { display: flex; flex-direction: column; gap: 1px; padding: 8px 12px; border-radius: 12px; border-left: 5px solid var(--br); background: color-mix(in srgb, var(--card) 80%, transparent); color: var(--mut); font-size: 13px; font-weight: 600; margin-top: -4px }
+.rtb span { white-space: nowrap }
+.rtb b { color: var(--ink); font-size: 20px; line-height: 1.2; overflow-wrap: anywhere }
 .note { font-size: 14px; font-weight: 600; color: var(--am) }
 .empty { border: 2px dashed color-mix(in srgb, var(--ink) 25%, transparent); border-radius: 12px; padding: 16px; color: var(--mut); text-align: center }
 .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: auto }

@@ -6,9 +6,9 @@ import { adminLogin } from '../actions';
 export function AdminLogin() {
   const [state, action, pending] = useActionState(adminLogin, null);
   return (
-    <main className="adm" style={{ maxWidth: 420 }}>
+    <main className="adm login" style={{ maxWidth: 420 }}>
       <div className="ah"><h2>🍞 Bakery Trucks</h2><div className="dt">Admin sign in</div></div>
-      <form action={action}>
+      <form action={action} className="lcard">
         <div className="fld">
           <label htmlFor="email">Email</label>
           <input id="email" name="email" type="email" autoComplete="username" className="t" required />

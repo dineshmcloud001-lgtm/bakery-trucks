@@ -33,7 +33,7 @@ export function SalesmanLogin({ lang }: { lang: Lang }) {
   }
 
   return (
-    <div className="S">
+    <div className="S login">
       <div className="shd">
         <b>🍞 {t.app}<small>{t.signIn}</small></b>
         <button

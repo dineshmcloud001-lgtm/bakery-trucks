@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240">
+  <!-- Tiled bakery-items pattern for the login screens. Drawn faint by CSS (.login::before). -->
+  <g font-size="34" font-family="'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif" text-anchor="middle" dominant-baseline="central">
+    <text x="30" y="30" transform="rotate(-15 30 30)">🍞</text>
+    <text x="130" y="22" transform="rotate(12 130 22)">🥐</text>
+    <text x="205" y="70" transform="rotate(-8 205 70)">🧁</text>
+    <text x="80" y="95" transform="rotate(20 80 95)">🍩</text>
+    <text x="22" y="150" transform="rotate(8 22 150)">🥖</text>
+    <text x="150" y="135" transform="rotate(-18 150 135)">🍪</text>
+    <text x="215" y="190" transform="rotate(14 215 190)">🎂</text>
+    <text x="95" y="200" transform="rotate(-10 95 200)">🥨</text>
+  </g>
+</svg>

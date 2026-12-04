@@ -37,12 +37,13 @@ export function Dashboard({ today, cards, options }: DashboardProps) {
 
   return (
     <>
-      <div className="ah">
-        <h2>Today&apos;s Trucks</h2>
-        <Link className="btn ghost sp" href="/admin/manage">⚙️ Manage</Link>
-        <button className="btn ghost" onClick={() => startTransition(() => logout('/login/admin'))}>Logout</button>
+      <div className="ah dash">
         <div className="dt">
           <span className={`live${live ? '' : ' off'}`}><i />{live ? 'Live' : 'Connecting…'}</span> {niceDate(today)}
+        </div>
+        <div className="hb">
+          <Link className="btn ghost" href="/admin/manage">⚙️ Manage</Link>
+          <button className="btn ghost" onClick={() => startTransition(() => logout('/login/admin'))}>🚪 Logout</button>
         </div>
       </div>
 
@@ -78,6 +79,7 @@ function TruckCard({ c, color, onOpen }: { c: TruckCardData; color: number; onOp
         <span className={`bdg ${st.cls}`}><i />{st.label}</span>
       </div>
       <div className="who">{tr ? `${tr.driverName} · ${tr.salesmanName}` : ' '}</div>
+      {tr && <div className="rtb"><span>🗺️ Route</span><b>{tr.routeName}</b></div>}
 
       {!tr ? (
         <div className="empty">No trip created for today.<br />Tap <b>Create Trip</b>.</div>
@@ -94,7 +96,6 @@ function TruckCard({ c, color, onOpen }: { c: TruckCardData; color: number; onOp
               ? <small className="nv">{notVisited} not visited · tap to see</small>
               : <small className="nv ok">All shops visited · tap to see</small>}
           </button>
-          <div className="rt">🗺️ Route: {tr.routeName}</div>
           {tr.status === 'SENT' && <div className="note">Salesman sent the day. Check the cash, then close the trip.</div>}
         </>
       )}
