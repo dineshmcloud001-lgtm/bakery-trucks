@@ -1,4 +1,4 @@
 Read CLAUDE.md and everything in docs/ and lib/. Then:
 1. Summarise in 10 lines what we are building, so I can check you understood.
 2. Propose the folder structure and the full Supabase SQL schema (tables, RLS policies, and the RPC functions listed in SPEC-v2 section 0.2), plus the seed data.
-Don't write app code yet. Wait for my turn OK.
+Don't write app code yet. Wait for my turn test OK.
