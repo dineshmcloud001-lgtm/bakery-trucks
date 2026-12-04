@@ -28,6 +28,10 @@ export function ReportSheet({ number, trip, today, onClose, onClosed }: {
     );
   }
 
+  // Column totals for the two tables (grand total row).
+  const sumItems = (k: 'loaded' | 'given' | 'back' | 'left') => trip.items.reduce((a, i) => a + i[k], 0);
+  const sumVisited = (k: 'bill' | 'received' | 'newBalance') => trip.visited.reduce((a, d) => a + d[k], 0);
+
   const st = trip.settlement;
   const result = st && cashResult(st.difference);
   const close = () => startTransition(async () => {
@@ -62,6 +66,12 @@ export function ReportSheet({ number, trip, today, onClose, onClosed }: {
               </tr>
             ))}
           </tbody>
+          <tfoot>
+            <tr>
+              <td>Total</td><td className="n">{sumItems('loaded')}</td><td className="n">{sumItems('given')}</td>
+              <td className="n">{sumItems('back')}</td><td className="n">{sumItems('left')}</td>
+            </tr>
+          </tfoot>
         </table>
       </div>
 
@@ -98,6 +108,12 @@ export function ReportSheet({ number, trip, today, onClose, onClosed }: {
                 </tr>
               ))}
             </tbody>
+            <tfoot>
+              <tr>
+                <td>Total</td><td className="n">{inr(sumVisited('bill'))}</td><td className="n">{inr(sumVisited('received'))}</td>
+                <td /><td className="n">{inr(sumVisited('newBalance'))}</td>
+              </tr>
+            </tfoot>
           </table>
         </div>
       ) : <div className="empty">No shops visited yet.</div>}

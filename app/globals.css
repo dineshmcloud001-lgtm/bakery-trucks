@@ -161,6 +161,8 @@ table { width: 100%; border-collapse: collapse; font-size: 14px }
 th, td { padding: 7px 4px; border-bottom: 1px solid var(--line); text-align: left }
 th { font-size: 13px; color: var(--mut); font-weight: 600 }
 .n { text-align: right; white-space: nowrap }
+/* grand total row under a table */
+tfoot td { font-weight: 700; border-top: 2px solid var(--line); border-bottom: 0; background: color-mix(in srgb, var(--br) 8%, transparent) }
 .kv { display: grid; grid-template-columns: 1fr auto; gap: 2px 16px; font-size: 16px }
 .kv b { text-align: right; white-space: nowrap }
 .res { border-radius: 12px; padding: 12px 14px; font-weight: 700; font-size: 18px; margin-top: 10px; color: #fff }
