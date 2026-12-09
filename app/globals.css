@@ -219,6 +219,7 @@ tfoot td { font-weight: 700; border-top: 2px solid var(--line); border-bottom: 0
 .sum div { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0 }
 .sum b { white-space: nowrap }
 .sum .tot { font-size: 22px; font-weight: 700; border-top: 1px solid var(--line); margin-top: 4px; padding-top: 8px }
+.pl { display: block; font-size: 18px; font-weight: 700; margin: 10px 0 4px }
 .bigin { width: 100%; min-height: 60px; font-size: 26px; font-weight: 700; border: 2px solid var(--br); border-radius: 14px; padding: 0 14px; background: var(--card) }
 .S .fld label { font-size: 17px } .S .fld label small { font-weight: 400; color: var(--mut) }
 .S .t { min-height: 54px; font-size: 18px }

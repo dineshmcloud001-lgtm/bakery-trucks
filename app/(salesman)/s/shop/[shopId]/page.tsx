@@ -52,7 +52,7 @@ async function ShopEntry({ params }: { params: Promise<{ shopId: string }> }) {
   // Old balance before this entry. Editing: take this entry's effect off the shop balance
   // (its bill, the money received and any GPay that came later; only admin sets that).
   const prevBalance = existing
-    ? shop.balance - (existing.net_bill - existing.amount_received - existing.late_gpay)
+    ? shop.balance - (existing.net_bill - existing.cash_received - existing.gpay_received - existing.late_gpay)
     : shop.balance;
 
   const props: ShopFormProps = {
@@ -60,8 +60,8 @@ async function ShopEntry({ params }: { params: Promise<{ shopId: string }> }) {
     shop: { id: shop.id, name: shop.name, area: shop.area },
     deliveryId: existing?.id ?? null,
     prevBalance, items, extra,
-    mode: existing?.payment_mode ?? 'CASH',
-    received: existing ? existing.amount_received : null,
+    cash: existing ? existing.cash_received : null,
+    gpay: existing ? existing.gpay_received : null,
     lateGpay: existing?.late_gpay ?? 0,
   };
   return <ShopFormLoader {...props} />;

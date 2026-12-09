@@ -1,10 +1,10 @@
 'use client';
-import { inr, fmtPhone, balanceText } from '@/lib/format';
+import { inr, fmtPhone, balanceText, paidText } from '@/lib/format';
 import { timeIST } from '@/lib/dates';
 import type { TripView } from '@/lib/trip-view';
 import { Sheet } from '@/components/ui/Sheet';
 import { BackArrow } from '@/components/ui/Icons';
-import { TA, modeWord } from '@/lib/i18n/admin-ta';
+import { TA } from '@/lib/i18n/admin-ta';
 
 /** Not visited first (name, area, phone, old balance), then visited (SPEC-v2 §5b). */
 export function NotVisitedList({ trip }: { trip: TripView }) {
@@ -37,7 +37,7 @@ export function ShopsSheet({ number, trip, onClose }: { number: string; trip: Tr
           {trip.visited.map((d) => (
             <div className="nvr vis" key={d.deliveryId}>
               <span>✔ <b>{d.shopName}</b>
-                <small>{timeIST(d.time)} · {modeWord(d.mode)} {inr(d.received)}{d.lateGpay > 0 ? ` + GPay ${inr(d.lateGpay)}` : ''} · {balanceText(d.newBalance, TA.bal, TA.owedToShop)}</small>
+                <small>{timeIST(d.time)} · {paidText(d, { cash: TA.cash, gpay: 'GPay', later: TA.gpayLater })} · {balanceText(d.newBalance, TA.bal, TA.owedToShop)}</small>
               </span>
               <b>{inr(d.bill)}</b>
             </div>

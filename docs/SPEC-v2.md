@@ -90,8 +90,8 @@ proxy.ts
 | Salesman login | phone + PIN | **Salesman phone number + 4-digit PIN** (the original rule; the truck + PIN idea was dropped). Match on the last 10 digits, so spaces and +91 are ignored. The app opens that salesman's trip for today. Errors: "Phone number or PIN is wrong" (one message for both, so it doesn't reveal which phones are registered) and "You have no trip today. Please call admin." Salesman phone is required, 10 digits and unique. |
 | Home screen | next shop highlighted | **No highlight.** Pending shops in a list, done shops at the bottom (dimmed). **+ Add shop** at the end. |
 | Add shop (salesman) | — | Required: name, area. Optional: owner, phone, landmark/address, old balance. Mapped to the trip's route automatically and flagged **New** for admin review. |
-| Shop entry | Full / Half / Nothing buttons | **Removed.** Shows the shop's **previous credit balance**, today's bill, total due, money received (typed) and balance after. |
-| Payment mode | Cash / GPay / Credit | **Cash or GPay only, no split.** Anything unpaid stays on the shop's running balance, and a shop can pay off old dues too. |
+| Shop entry | Full / Half / Nothing buttons | **Removed.** Shows the shop's **previous credit balance**, today's bill, total due, money received (cash ₹ + GPay ₹, typed) and balance after. |
+| Payment mode | Cash / GPay / Credit | **Cash and GPay, both allowed at one shop** (changed 9 Dec; was "no split"). The salesman types 💵 cash ₹ and 📱 GPay ₹ (either can be empty). Anything unpaid stays on the shop's running balance, and a shop can pay off old dues too. |
 | Negative bill | — | Allowed (returns exceed supply). It reduces the shop's balance; the truck never refunds cash. |
 | Expired returns | — | Waste for the warehouse, **never added back** to sellable truck stock. |
 | Truck stock | end-of-day view | **Live**: loaded − Σ given, updated at every shop. Give is limited to what's on the truck. |
@@ -110,14 +110,16 @@ proxy.ts
 ```
 Per shop
   bill        = Σ (give − takeBack) × priceSnapshot        (may be negative)
-  newBalance  = prevBalance + bill − received − lateGpay     (lateGpay: admin, until closed)
+  paid        = cash + gpay + lateGpay                      (lateGpay: admin, until closed)
+  newBalance  = prevBalance + bill − paid
+  no overpay  : paid ≤ max(prevBalance + bill, 0)
 
 Per trip
   leftOnTruck = loaded − Σ give                              (live)
   expiredBack = Σ takeBack                                    (waste, not re-sold)
-  cash        = Σ received where mode = CASH
-  gpay        = Σ received where mode = GPAY + Σ lateGpay
-  creditAdded = Σ (bill − received − lateGpay)
+  cash        = Σ cash                                      (only this goes into expected cash)
+  gpay        = Σ gpay + Σ lateGpay
+  creditAdded = Σ (bill − paid)
   expected    = openingCash + cash
   counted     = Σ denomination × count + coins
   difference  = counted + Σ expenses − expected               (0 tally · <0 short · >0 extra)
@@ -144,7 +146,7 @@ Trip(id, date, truckId, routeId, driverId, salesmanId, openingCash Int,
      status[ON_ROUTE|SENT|SETTLED], createdBy, createdAt, settledAt?, settledBy?)
      @@unique([truckId, date])  @@unique([salesmanId, date])  @@unique([driverId, date])
 TripLoad(id, tripId, productId, takenQty, priceSnapshot)
-Delivery(id, tripId, shopId, time, paymentMode[CASH|GPAY], amountReceived, lateGpay, netBill,
+Delivery(id, tripId, shopId, time, cashReceived, gpayReceived, lateGpay, netBill,
          prevBalance, newBalance)
 DeliveryItem(id, deliveryId, productId, givenQty, returnQty, priceSnapshot)
 Settlement(id, tripId, denominationsJson, coins, countedCash, expectedCash,
@@ -152,7 +154,7 @@ Settlement(id, tripId, denominationsJson, coins, countedCash, expectedCash,
 SettlementExpense(id, settlementId, amount, tag[DIESEL|FOOD|TOLL|OTHER])
 ShopPayment(id, shopId, paidOn, mode[CASH|GPAY], amount, note?, prevBalance, newBalance)
 ```
-Removed: `NOT_STARTED` / `RETURNED` statuses and the `CREDIT` payment mode.
+Removed: `NOT_STARTED` / `RETURNED` statuses, the `CREDIT` payment mode, and `Delivery.paymentMode` (9 Dec: cash and GPay amounts instead).
 Shop balance changes should be written in the **same transaction** as the Delivery. Undoing the last shop restores `prevBalance`.
 
 ## 5. Salesman screens: final layout (3 Dec, after prototype review)

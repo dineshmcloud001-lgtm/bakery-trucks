@@ -15,8 +15,9 @@ export interface LoadLine { itemId: string; qty: number; priceSnapshot: number }
 export interface DeliveryLine { itemId: string; give: number; back: number; priceSnapshot: number }
 export interface Delivery {
   shopId: string;
-  mode: PaymentMode;
-  received: number;
+  /** Paid at the shop. A shop can pay part cash and part GPay (owner decision, 9 Dec). */
+  cash: number;
+  gpay: number;
   /** GPay the shop sent after the visit; only admin adds it, until the trip is closed. */
   lateGpay?: number;
   bill: number;
@@ -37,10 +38,13 @@ export const shopBill = (lines: DeliveryLine[]) => sum(lines, l => (l.give - l.b
 
 /**
  * Unpaid amount stays on the shop's running balance; paying more clears old dues.
- * newBalance = prevBalance + bill − received − lateGpay (GPay that came after the visit).
+ * newBalance = prevBalance + bill − paid, where paid = cash + GPay at the shop (+ GPay that came later).
  */
-export const newShopBalance = (prevBalance: number, bill: number, received: number, lateGpay = 0) =>
-  prevBalance + bill - received - lateGpay;
+export const newShopBalance = (prevBalance: number, bill: number, paid: number) =>
+  prevBalance + bill - paid;
+
+/** Everything a shop paid against one entry: cash + GPay at the shop + GPay that came later. */
+export const paidTotal = (d: Pick<Delivery, 'cash' | 'gpay' | 'lateGpay'>) => d.cash + d.gpay + (d.lateGpay ?? 0);
 
 /**
  * Most money a shop can pay at this visit = old balance + today's bill (owner decision, 3 Dec):
@@ -72,12 +76,12 @@ export function overGivenItems(trip: Trip, lines: DeliveryLine[]): string[] {
 
 export const loadValue = (trip: Trip) => sum(trip.load, l => l.qty * l.priceSnapshot);
 export const tripSales = (trip: Trip) => sum(trip.deliveries, d => d.bill);
-export const cashCollected = (trip: Trip) => sum(trip.deliveries.filter(d => d.mode === 'CASH'), d => d.received);
-/** GPay at the visit + GPay that came later. Late GPay never touches cash or expected cash. */
-export const gpayCollected = (trip: Trip) =>
-  sum(trip.deliveries.filter(d => d.mode === 'GPAY'), d => d.received) + sum(trip.deliveries, d => d.lateGpay ?? 0);
+/** Cash in the salesman's bag from shops. GPay (at the shop or later) never counts here. */
+export const cashCollected = (trip: Trip) => sum(trip.deliveries, d => d.cash);
+/** GPay at the shop + GPay that came later. */
+export const gpayCollected = (trip: Trip) => sum(trip.deliveries, d => d.gpay + (d.lateGpay ?? 0));
 /** Net change in shop balances from this trip (positive = more credit given). */
-export const creditAdded = (trip: Trip) => sum(trip.deliveries, d => d.bill - d.received - (d.lateGpay ?? 0));
+export const creditAdded = (trip: Trip) => sum(trip.deliveries, d => d.bill - paidTotal(d));
 
 /** Cash the salesman should have = opening cash (for change) + cash collected. */
 export const expectedCash = (trip: Trip) => trip.openingCash + cashCollected(trip);
@@ -101,19 +105,20 @@ export function cashResult(difference: number): CashResult {
 
 export function buildDelivery(
   trip: Trip,
-  input: { shopId: string; prevBalance: number; mode: PaymentMode; received: number; lines: DeliveryLine[] },
+  input: { shopId: string; prevBalance: number; cash: number; gpay: number; lines: DeliveryLine[] },
 ): Delivery {
   if (trip.status !== 'ON_ROUTE') throw new Error('Trip is locked');
   const lines = input.lines.filter(l => l.give > 0 || l.back > 0);
   if (!lines.length) throw new Error('Please enter at least one item');
-  if (lines.some(l => l.give < 0 || l.back < 0) || input.received < 0) throw new Error('Quantities and money cannot be negative');
+  if (lines.some(l => l.give < 0 || l.back < 0) || input.cash < 0 || input.gpay < 0) throw new Error('Quantities and money cannot be negative');
   // An item not loaded today has 0 left, so it can only be taken back (expired), never given.
   const over = overGivenItems(trip, lines);
   if (over.length) throw new Error(`Not enough stock on truck: ${over.join(', ')}`);
   const bill = shopBill(lines);
-  if (input.received > maxReceivable(input.prevBalance, bill)) throw new Error('Money received is more than the total due');
-  return { shopId: input.shopId, mode: input.mode, received: input.received, bill,
-    prevBalance: input.prevBalance, newBalance: newShopBalance(input.prevBalance, bill, input.received), lines };
+  const paid = input.cash + input.gpay;
+  if (paid > maxReceivable(input.prevBalance, bill)) throw new Error('Money received is more than the total due');
+  return { shopId: input.shopId, cash: input.cash, gpay: input.gpay, bill,
+    prevBalance: input.prevBalance, newBalance: newShopBalance(input.prevBalance, bill, paid), lines };
 }
 
 /* ---------------- trip status ---------------- */

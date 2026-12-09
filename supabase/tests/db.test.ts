@@ -108,48 +108,48 @@ describe('salesman can only see today\'s own trip', () => {
   });
   it('S2 sees nothing of it and cannot write to it', async () => {
     expect(await count(S2, 'trips')).toBe(0);
-    expect(await errOf(S2, SD, [ids.trip1, ids.murugan, 'CASH', 0, L([ids.bread, 1, 0])])).toMatch('NOT_ALLOWED');
+    expect(await errOf(S2, SD, [ids.trip1, ids.murugan, 0, 0, L([ids.bread, 1, 0])])).toMatch('NOT_ALLOWED');
   });
 });
 
 describe('save_delivery', () => {
   it('saves a shop and moves its balance: prev + bill − received', async () => {
-    const r = await runAs<{ id: string }>(db, S1, SD, [ids.trip1, ids.murugan, 'CASH', 231, L([ids.bread, 8, 1])]);
+    const r = await runAs<{ id: string }>(db, S1, SD, [ids.trip1, ids.murugan, 231, 0, L([ids.bread, 8, 1])]);
     expect(r.err).toBeUndefined();
     ids.d1 = r.rows![0].id;
     expect(await bal(ids.murugan)).toBe(0);
-    const r2 = await runAs<{ id: string }>(db, S1, SD, [ids.trip1, ids.lakshmi, 'GPAY', 500, L([ids.bread, 6, 0])]);
+    const r2 = await runAs<{ id: string }>(db, S1, SD, [ids.trip1, ids.lakshmi, 0, 500, L([ids.bread, 6, 0])]);
     ids.d2 = r2.rows![0].id;
     expect(await bal(ids.lakshmi)).toBe(450 + 198 - 500);
   });
   it('stock: cannot give more than is left; items not loaded can only be taken back', async () => {
-    expect(await errOf(S1, SD, [ids.trip1, ids.ganesh, 'CASH', 0, L([ids.bread, 27, 0])])).toMatch('NOT_ENOUGH_STOCK'); // 26 left
-    expect(await errOf(S1, SD, [ids.trip1, ids.ganesh, 'CASH', 0, L([ids.cone, 1, 0])])).toMatch('NOT_ENOUGH_STOCK');
+    expect(await errOf(S1, SD, [ids.trip1, ids.ganesh, 0, 0, L([ids.bread, 27, 0])])).toMatch('NOT_ENOUGH_STOCK'); // 26 left
+    expect(await errOf(S1, SD, [ids.trip1, ids.ganesh, 0, 0, L([ids.cone, 1, 0])])).toMatch('NOT_ENOUGH_STOCK');
   });
   it('rejects bad input', async () => {
-    expect(await errOf(S1, SD, [ids.trip1, ids.ganesh, 'CASH', 0, L([ids.bread, 0, 0])])).toMatch('NEED_ITEM');
-    expect(await errOf(S1, SD, [ids.trip1, ids.ganesh, 'CASH', -5, L([ids.bread, 1, 0])])).toMatch('BAD_AMOUNT');
-    expect(await errOf(S1, SD, [ids.trip1, ids.ganesh, 'CASH', 0, L([ids.bread, -1, 0])])).toMatch('NEGATIVE_QTY');
-    expect(await errOf(S1, SD, [ids.trip1, ids.selvam, 'CASH', 0, L([ids.bread, 1, 0])])).toMatch('SHOP_NOT_ON_ROUTE');
-    expect(await errOf(S1, SD, [ids.trip1, ids.murugan, 'CASH', 0, L([ids.bread, 1, 0])])).toMatch('SHOP_ALREADY_DONE');
+    expect(await errOf(S1, SD, [ids.trip1, ids.ganesh, 0, 0, L([ids.bread, 0, 0])])).toMatch('NEED_ITEM');
+    expect(await errOf(S1, SD, [ids.trip1, ids.ganesh, -5, 0, L([ids.bread, 1, 0])])).toMatch('BAD_AMOUNT');
+    expect(await errOf(S1, SD, [ids.trip1, ids.ganesh, 0, 0, L([ids.bread, -1, 0])])).toMatch('NEGATIVE_QTY');
+    expect(await errOf(S1, SD, [ids.trip1, ids.selvam, 0, 0, L([ids.bread, 1, 0])])).toMatch('SHOP_NOT_ON_ROUTE');
+    expect(await errOf(S1, SD, [ids.trip1, ids.murugan, 0, 0, L([ids.bread, 1, 0])])).toMatch('SHOP_ALREADY_DONE');
   });
   it('no overpaying: received ≤ max(old balance + bill, 0)', async () => {
-    expect(await errOf(S1, SD, [ids.trip1, ids.ganesh, 'CASH', 34, L([ids.bread, 1, 0])])).toMatch('OVERPAID');
-    expect(await errOf(S1, SD, [ids.trip1, ids.ganesh, 'CASH', 1, L([ids.plate, 0, 2])])).toMatch('OVERPAID');
+    expect(await errOf(S1, SD, [ids.trip1, ids.ganesh, 34, 0, L([ids.bread, 1, 0])])).toMatch('OVERPAID');
+    expect(await errOf(S1, SD, [ids.trip1, ids.ganesh, 1, 0, L([ids.plate, 0, 2])])).toMatch('OVERPAID');
   });
   it('negative bill (returns only) lowers the balance', async () => {
-    expect(await errOf(S1, SD, [ids.trip1, ids.ganesh, 'CASH', 0, L([ids.plate, 0, 2])])).toBe('NO ERROR');
+    expect(await errOf(S1, SD, [ids.trip1, ids.ganesh, 0, 0, L([ids.plate, 0, 2])])).toBe('NO ERROR');
     expect(await bal(ids.ganesh)).toBe(-48);
   });
   it('expired return of an item not loaded today, priced at today\'s item price', async () => {
-    const r = await runAs<{ id: string }>(db, S1, SD, [ids.trip1, ids.anbu, 'CASH', 1193, L([ids.bread, 1, 0], [ids.cone, 0, 1])]);
+    const r = await runAs<{ id: string }>(db, S1, SD, [ids.trip1, ids.anbu, 1193, 0, L([ids.bread, 1, 0], [ids.cone, 0, 1])]);
     expect(r.err).toBeUndefined();
     ids.dAnbu = r.rows![0].id;
     expect(await bal(ids.anbu)).toBe(1200 + 33 - 40 - 1193);
   });
   it('salesman cannot write tables directly', async () => {
-    expect(await errOf(S1, `insert into public.deliveries (trip_id, shop_id, payment_mode, amount_received, net_bill, prev_balance, new_balance)
-      values ($1,$2,'CASH',0,0,0,0)`, [ids.trip1, ids.murugan])).toMatch(/permission denied/);
+    expect(await errOf(S1, `insert into public.deliveries (trip_id, shop_id, cash_received, net_bill, prev_balance, new_balance)
+      values ($1,$2,0,0,0,0)`, [ids.trip1, ids.murugan])).toMatch(/permission denied/);
     await runAs(db, S1, 'update public.shops set balance = 0 where id = $1', [ids.lakshmi]); // RLS: 0 rows
     expect(await bal(ids.lakshmi)).toBe(148);
   });
@@ -161,12 +161,12 @@ describe('edit_delivery / cancel_delivery', () => {
 
   it('edit: its own old items go back on the truck first', async () => {
     // 40 loaded − 6 (Lakshmi) − 1 (Anbu) = 33 available for this entry (its own 8 count as back on the truck)
-    expect(await errOf(S1, ED, [ids.d1, 'CASH', 0, L([ids.bread, 34, 0])])).toMatch('NOT_ENOUGH_STOCK');
+    expect(await errOf(S1, ED, [ids.d1, 0, 0, L([ids.bread, 34, 0])])).toMatch('NOT_ENOUGH_STOCK');
   });
   it('edit keeps the entry in place and recomputes the balance', async () => {
     const before = await one<{ delivered_at: Date }>('select delivered_at from public.deliveries where id = $1', [ids.d1]);
-    expect(await errOf(S1, ED, [ids.d1, 'CASH', 661, L([ids.bread, 20, 0])])).toMatch('OVERPAID');
-    expect(await errOf(S1, ED, [ids.d1, 'CASH', 0, L([ids.bread, 20, 0])])).toBe('NO ERROR');
+    expect(await errOf(S1, ED, [ids.d1, 661, 0, L([ids.bread, 20, 0])])).toMatch('OVERPAID');
+    expect(await errOf(S1, ED, [ids.d1, 0, 0, L([ids.bread, 20, 0])])).toBe('NO ERROR');
     const after = await one<{ delivered_at: Date; prev_balance: number; new_balance: number }>(
       'select delivered_at, prev_balance, new_balance from public.deliveries where id = $1', [ids.d1]);
     expect(+after.delivered_at).toBe(+before.delivered_at);
@@ -175,7 +175,7 @@ describe('edit_delivery / cancel_delivery', () => {
   });
   it('edit keeps the price of a not-loaded item even if the item price changed', async () => {
     await db.exec(`update public.products set price = 45 where name_en = 'Cone'`);
-    expect(await errOf(S1, ED, [ids.dAnbu, 'CASH', 1193, L([ids.bread, 1, 0], [ids.cone, 0, 1])])).toBe('NO ERROR');
+    expect(await errOf(S1, ED, [ids.dAnbu, 1193, 0, L([ids.bread, 1, 0], [ids.cone, 0, 1])])).toBe('NO ERROR');
     expect(await conePrice()).toBe(40);
   });
   it('cancel puts the balance back and is audit-logged', async () => {
@@ -211,13 +211,13 @@ describe('send_settlement', () => {
   });
   it('after SENT the salesman is locked out', async () => {
     expect(await errOf(S1, SS, [ids.trip1, '{}', 0, '[]'])).toMatch('TRIP_LOCKED');
-    expect(await errOf(S1, SD, [ids.trip1, ids.ganesh, 'CASH', 0, L([ids.bread, 1, 0])])).toMatch('TRIP_LOCKED');
+    expect(await errOf(S1, SD, [ids.trip1, ids.ganesh, 0, 0, L([ids.bread, 1, 0])])).toMatch('TRIP_LOCKED');
   });
 });
 
 describe('admin after SENT, close_trip', () => {
   it('admin may still change entries; expected cash and difference follow', async () => {
-    expect(await errOf(ADMIN, ED, [ids.d1, 'CASH', 660, L([ids.bread, 20, 0])])).toBe('NO ERROR');
+    expect(await errOf(ADMIN, ED, [ids.d1, 660, 0, L([ids.bread, 20, 0])])).toBe('NO ERROR');
     const st = await one<{ expected_cash: number; difference: number }>('select expected_cash, difference from public.settlements where trip_id = $1', [ids.trip1]);
     expect(st).toEqual({ expected_cash: 500 + 1193 + 660, difference: 715 + 100 - (500 + 1193 + 660) });
   });
@@ -225,7 +225,7 @@ describe('admin after SENT, close_trip', () => {
     expect(await errOf(S1, 'select public.close_trip($1)', [ids.trip1])).toMatch('NOT_ALLOWED');
     expect(await errOf(ADMIN, 'select public.close_trip($1)', [ids.trip1])).toBe('NO ERROR');
     expect(await errOf(ADMIN, 'select public.close_trip($1)', [ids.trip1])).toMatch('TRIP_LOCKED');
-    expect(await errOf(ADMIN, ED, [ids.d1, 'CASH', 0, L([ids.bread, 1, 0])])).toMatch('TRIP_LOCKED');
+    expect(await errOf(ADMIN, ED, [ids.d1, 0, 0, L([ids.bread, 1, 0])])).toMatch('TRIP_LOCKED');
   });
 });
 
@@ -301,7 +301,7 @@ describe('edit_trip_load (admin corrects the load and opening cash)', () => {
     const r = await runAs<{ id: string }>(db, ADMIN, CT, [ids.truck2, ids.vada, ids.sathish, ids.raja, 200, Q([ids.bread, 10], [ids.plate, 5])]);
     expect(r.err).toBeUndefined();
     ids.trip2 = r.rows![0].id;
-    expect(await errOf(S2, SD, [ids.trip2, ids.selvam2, 'CASH', 0, L([ids.bread, 6, 0])])).toBe('NO ERROR');
+    expect(await errOf(S2, SD, [ids.trip2, ids.selvam2, 0, 0, L([ids.bread, 6, 0])])).toBe('NO ERROR');
   });
 
   it('only admin', async () => {
@@ -324,12 +324,12 @@ describe('edit_trip_load (admin corrects the load and opening cash)', () => {
     expect((await one<{ c: number }>('select opening_cash c from public.trips where id = $1', [ids.trip2])).c).toBe(300);
     await db.exec(`update public.products set price = 35 where name_en = 'Bread'`);
     // Nothing left of Bread on the truck now.
-    expect(await errOf(S2, SD, [ids.trip2, ids.annai, 'CASH', 0, L([ids.bread, 1, 0])])).toMatch('NOT_ENOUGH_STOCK');
+    expect(await errOf(S2, SD, [ids.trip2, ids.annai, 0, 0, L([ids.bread, 1, 0])])).toMatch('NOT_ENOUGH_STOCK');
   });
 
   it('raising the load lets the salesman give more; every change is audit-logged', async () => {
     expect(await errOf(ADMIN, EL, [ids.trip2, 300, Q([ids.bread, 12], [ids.cone, 4])])).toBe('NO ERROR');
-    expect(await errOf(S2, SD, [ids.trip2, ids.annai, 'CASH', 0, L([ids.bread, 6, 0])])).toBe('NO ERROR');
+    expect(await errOf(S2, SD, [ids.trip2, ids.annai, 0, 0, L([ids.bread, 6, 0])])).toBe('NO ERROR');
     const a = await one<{ n: number; before: { opening_cash: number } }>(
       `select count(*) over ()::int n, before from public.audit_log where action = 'edit_trip_load' order by id limit 1`);
     expect(a.n).toBe(2);
@@ -353,8 +353,8 @@ describe('edit_trip_load (admin corrects the load and opening cash)', () => {
 // Trip 3 (Porur): GPay that arrives after the visit, and payments outside a trip.
 describe('late GPay on a shop entry (edit_payment)', () => {
   const EP = 'select public.edit_payment($1,$2,$3,$4)';
-  const entry = async () => one<{ amount_received: number; late_gpay: number; new_balance: number }>(
-    'select amount_received, late_gpay, new_balance from public.deliveries where id = $1', [ids.d3]);
+  const entry = async () => one<{ cash_received: number; late_gpay: number; new_balance: number }>(
+    'select cash_received, late_gpay, new_balance from public.deliveries where id = $1', [ids.d3]);
   const settlement = async () => one<{ expected_cash: number; difference: number }>(
     'select expected_cash, difference from public.settlements where trip_id = $1', [ids.trip3]);
 
@@ -372,27 +372,43 @@ describe('late GPay on a shop entry (edit_payment)', () => {
       JSON.stringify([{ product_id: ids.bread, qty: 20 }])]);
     expect(r.err).toBeUndefined();
     ids.trip3 = r.rows![0].id;
-    const d = await runAs<{ id: string }>(db, ADMIN, SD, [ids.trip3, ids.velu, 'CASH', 100, L([ids.bread, 10, 0])]);
+    const d = await runAs<{ id: string }>(db, ADMIN, SD, [ids.trip3, ids.velu, 100, 0, L([ids.bread, 10, 0])]);
     expect(d.err).toBeUndefined();
     ids.d3 = d.rows![0].id;
     expect(await bal(ids.velu)).toBe(220 + 350 - 100);
   });
 
+  it('split at the shop: cash + GPay together, no overpaying, cash tally counts only cash', async () => {
+    // Balaji: old balance 0, 2 Bread = 70.
+    expect(await errOf(ADMIN, SD, [ids.trip3, ids.balaji, 50, 30, L([ids.bread, 2, 0])])).toMatch('OVERPAID');
+    const r = await runAs<{ id: string }>(db, ADMIN, SD, [ids.trip3, ids.balaji, 40, 30, L([ids.bread, 2, 0])]);
+    expect(r.err).toBeUndefined();
+    const d = await one<{ cash_received: number; gpay_received: number; new_balance: number }>(
+      'select cash_received, gpay_received, new_balance from public.deliveries where id = $1', [r.rows![0].id]);
+    expect(d).toEqual({ cash_received: 40, gpay_received: 30, new_balance: 0 });
+    expect((await one<{ c: number }>('select private.cash_collected($1) c', [ids.trip3])).c).toBe(100 + 40);
+    // Salesman-style edit to GPay only, then cancel: balance back to 0.
+    expect(await errOf(ADMIN, ED, [r.rows![0].id, 0, 70, L([ids.bread, 2, 0])])).toBe('NO ERROR');
+    expect((await one<{ c: number }>('select private.cash_collected($1) c', [ids.trip3])).c).toBe(100);
+    expect(await errOf(ADMIN, 'select public.cancel_delivery($1)', [r.rows![0].id])).toBe('NO ERROR');
+    expect(await bal(ids.balaji)).toBe(0);
+  });
+
   it('only admin; no overpaying (received + late GPay ≤ old balance + bill)', async () => {
-    expect(await errOf(S1, EP, [ids.d3, 'CASH', 100, 300])).toMatch('NOT_ALLOWED');
-    expect(await errOf(ADMIN, EP, [ids.d3, 'CASH', 100, 471])).toMatch('OVERPAID');
-    expect(await errOf(ADMIN, EP, [ids.d3, 'CASH', 100, -1])).toMatch('BAD_AMOUNT');
+    expect(await errOf(S1, EP, [ids.d3, 100, 0, 300])).toMatch('NOT_ALLOWED');
+    expect(await errOf(ADMIN, EP, [ids.d3, 100, 0, 471])).toMatch('OVERPAID');
+    expect(await errOf(ADMIN, EP, [ids.d3, 100, 0, -1])).toMatch('BAD_AMOUNT');
   });
 
   it('late GPay lowers the shop balance; items and bill stay', async () => {
-    expect(await errOf(ADMIN, EP, [ids.d3, 'CASH', 100, 300])).toBe('NO ERROR');
-    expect(await entry()).toEqual({ amount_received: 100, late_gpay: 300, new_balance: 170 });
+    expect(await errOf(ADMIN, EP, [ids.d3, 100, 0, 300])).toBe('NO ERROR');
+    expect(await entry()).toEqual({ cash_received: 100, late_gpay: 300, new_balance: 170 });
     expect(await bal(ids.velu)).toBe(170);
   });
 
   it('editing the entry keeps the late GPay; cancelling it is blocked', async () => {
-    expect(await errOf(ADMIN, ED, [ids.d3, 'CASH', 100, L([ids.bread, 8, 0])])).toBe('NO ERROR'); // bill 280
-    expect(await entry()).toEqual({ amount_received: 100, late_gpay: 300, new_balance: 220 + 280 - 100 - 300 });
+    expect(await errOf(ADMIN, ED, [ids.d3, 100, 0, L([ids.bread, 8, 0])])).toBe('NO ERROR'); // bill 280
+    expect(await entry()).toEqual({ cash_received: 100, late_gpay: 300, new_balance: 220 + 280 - 100 - 300 });
     expect(await bal(ids.velu)).toBe(100);
     expect(await errOf(ADMIN, 'select public.cancel_delivery($1)', [ids.d3])).toMatch('HAS_LATE_GPAY');
   });
@@ -400,9 +416,9 @@ describe('late GPay on a shop entry (edit_payment)', () => {
   it('after SENT: late GPay leaves the cash tally alone; a cash change moves it', async () => {
     expect(await errOf(ADMIN, SS, [ids.trip3, '{"500":1,"100":1}', 0, '[]'])).toBe('NO ERROR'); // 600 = 500 + 100
     expect(await settlement()).toEqual({ expected_cash: 600, difference: 0 });
-    expect(await errOf(ADMIN, EP, [ids.d3, 'CASH', 100, 350])).toBe('NO ERROR');
+    expect(await errOf(ADMIN, EP, [ids.d3, 100, 0, 350])).toBe('NO ERROR');
     expect(await settlement()).toEqual({ expected_cash: 600, difference: 0 });
-    expect(await errOf(ADMIN, EP, [ids.d3, 'CASH', 150, 350])).toBe('NO ERROR');
+    expect(await errOf(ADMIN, EP, [ids.d3, 150, 0, 350])).toBe('NO ERROR');
     expect(await settlement()).toEqual({ expected_cash: 650, difference: -50 });
     expect(await bal(ids.velu)).toBe(0);
     expect((await one<{ n: number }>(`select count(*)::int n from public.audit_log where action = 'edit_payment'`)).n).toBe(3);
@@ -410,7 +426,7 @@ describe('late GPay on a shop entry (edit_payment)', () => {
 
   it('SETTLED is locked', async () => {
     expect(await errOf(ADMIN, 'select public.close_trip($1)', [ids.trip3])).toBe('NO ERROR');
-    expect(await errOf(ADMIN, EP, [ids.d3, 'CASH', 150, 0])).toMatch('TRIP_LOCKED');
+    expect(await errOf(ADMIN, EP, [ids.d3, 150, 0, 0])).toMatch('TRIP_LOCKED');
   });
 });
 

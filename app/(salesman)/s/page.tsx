@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { Suspense } from 'react';
 import { dict, type Dict, type Lang } from '@/lib/i18n';
-import { balanceText, inr } from '@/lib/format';
+import { balanceText, inr, paidText } from '@/lib/format';
 import { niceDate } from '@/lib/dates';
 import type { TripView } from '@/lib/trip-view';
 import { loadSalesmanDay } from './data';
@@ -30,7 +30,7 @@ async function Home({ searchParams }: { searchParams: Promise<Record<string, str
   const v = day.view;
   if (v.status !== 'ON_ROUTE') return <SentScreen lang={day.lang} t={t} v={v} truck={day.truckNumber} />;
 
-  const modeName = (mode: string) => (mode === 'GPAY' ? 'GPay' : t.cashMode);
+  const payWords = { cash: t.cashMode, gpay: t.gpay, later: t.lateGpay };
   return (
     <div className="S">
       <SHeader lang={day.lang} title={`🚚 ${day.truckNumber}`} sub={t.trip} />
@@ -71,7 +71,7 @@ async function Home({ searchParams }: { searchParams: Promise<Record<string, str
               <span className="ck" aria-hidden="true">✔</span>
               <span>
                 <b>{d.shopName}</b>
-                <small>{inr(d.bill)} · {modeName(d.mode)} {inr(d.received)}{d.lateGpay > 0 && <> + GPay {inr(d.lateGpay)}</>} · {balanceText(d.newBalance, t.bal, t.owedToShop)}</small>
+                <small>{inr(d.bill)} · {paidText(d, payWords)} · {balanceText(d.newBalance, t.bal, t.owedToShop)}</small>
               </span>
               <Link className="eb" href={`/s/shop/${d.shopId}`} aria-label={`${t.edit} ${d.shopName}`}>✎ {t.edit}</Link>
             </div>

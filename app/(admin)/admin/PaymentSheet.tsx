@@ -12,28 +12,29 @@ import { TA } from '@/lib/i18n/admin-ta';
 /**
  * Admin: change a shop entry's payment until the trip is closed (items stay as entered).
  * Typical case: the salesman wrote ₹0 ("will pay by GPay later"), the GPay came in afterwards.
- * Business rules (lib/calc.ts): balance after = old + bill − received − GPay later;
- * no overpaying; GPay later never changes expected cash.
+ * Business rules (lib/calc.ts): balance after = old + bill − (cash + GPay + GPay later);
+ * no overpaying; only cash changes expected cash.
  */
 export function PaymentSheet({ number, entry, onClose, onSaved }: {
   number: string; entry: VisitedShop; onClose: () => void; onSaved: () => void;
 }) {
-  const [mode, setMode] = useState<calc.PaymentMode>(entry.mode);
-  const [received, setReceived] = useState(String(entry.received));
+  const [cash, setCash] = useState(entry.cash ? String(entry.cash) : '');
+  const [gpay, setGpay] = useState(entry.gpay ? String(entry.gpay) : '');
   const [late, setLate] = useState(entry.lateGpay ? String(entry.lateGpay) : '');
   const [err, setErr] = useState('');
   const [pending, startTransition] = useTransition();
 
   const due = entry.prevBalance + entry.bill;
-  const after = calc.newShopBalance(entry.prevBalance, entry.bill, toInt(received), toInt(late));
+  const amounts = { cash: toInt(cash), gpay: toInt(gpay), lateGpay: toInt(late) };
+  const after = calc.newShopBalance(entry.prevBalance, entry.bill, calc.paidTotal(amounts));
 
   function save() {
-    if (toInt(received) + toInt(late) > calc.maxReceivable(entry.prevBalance, entry.bill)) {
+    if (calc.paidTotal(amounts) > calc.maxReceivable(entry.prevBalance, entry.bill)) {
       setErr('Money received is more than the total due.');
       return;
     }
     startTransition(async () => {
-      const res = await editPayment({ deliveryId: entry.deliveryId, mode, received: toInt(received), lateGpay: toInt(late) });
+      const res = await editPayment({ deliveryId: entry.deliveryId, ...amounts });
       if (res.error) setErr(res.error);
       else onSaved();
     });
@@ -66,19 +67,13 @@ export function PaymentSheet({ number, entry, onClose, onSaved }: {
 
       <h4>At the shop (as the salesman entered it)</h4>
       <div className="g2">
-        <div className="fld">
-          <label htmlFor="p-mode">{TA.mode}</label>
-          <select id="p-mode" className="t" value={mode} onChange={(e) => { setMode(e.target.value as calc.PaymentMode); setErr(''); }}>
-            <option value="CASH">{TA.cash}</option>
-            <option value="GPAY">GPay</option>
-          </select>
-        </div>
-        {money('p-recv', `${TA.paid} ₹`, received, setReceived)}
+        {money('p-cash', `💵 ${TA.cash} ₹`, cash, setCash)}
+        {money('p-gpay', '📱 GPay ₹', gpay, setGpay)}
       </div>
 
       <h4>Came in later</h4>
       {money('p-late', `📱 ${TA.gpayLater} ₹`, late, setLate)}
-      <p className="rt">GPay later lowers the shop balance and adds to the day’s GPay. It doesn’t change the cash count.</p>
+      <p className="rt">GPay (at the shop or later) lowers the shop balance and adds to the day’s GPay. Only cash changes the cash count.</p>
 
       <div className="kv">
         <span>{TA.balAfter}</span><b>{balanceText(after, TA.bal, TA.owedToShop)}</b>

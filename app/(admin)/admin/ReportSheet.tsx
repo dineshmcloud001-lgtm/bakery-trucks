@@ -8,7 +8,7 @@ import { Sheet } from '@/components/ui/Sheet';
 import { BackArrow } from '@/components/ui/Icons';
 import { closeTrip } from './actions';
 import { NotVisitedList } from './ShopsSheet';
-import { TA, modeWord } from '@/lib/i18n/admin-ta';
+import { TA } from '@/lib/i18n/admin-ta';
 
 const STATUS_WORD = { ON_ROUTE: 'On Road', SENT: 'Back', SETTLED: 'Closed' } as const;
 
@@ -31,7 +31,7 @@ export function ReportSheet({ number, trip, today, onClose, onClosed, onEditLoad
 
   // Column totals for the two tables (grand total row).
   const sumItems = (k: 'loaded' | 'given' | 'back' | 'left') => trip.items.reduce((a, i) => a + i[k], 0);
-  const sumVisited = (k: 'bill' | 'received' | 'lateGpay' | 'newBalance') => trip.visited.reduce((a, d) => a + d[k], 0);
+  const sumVisited = (k: 'bill' | 'cash' | 'gpay' | 'lateGpay' | 'newBalance') => trip.visited.reduce((a, d) => a + d[k], 0);
   const canEdit = trip.status !== 'SETTLED';
 
   const st = trip.settlement;
@@ -105,13 +105,14 @@ export function ReportSheet({ number, trip, today, onClose, onClosed, onEditLoad
       {trip.visited.length ? (
         <div className="scroll">
           <table>
-            <thead><tr><th>{TA.shop}</th><th className="n">{TA.bill}</th><th className="n">{TA.paid}</th><th>{TA.mode}</th><th className="n">{TA.bal}</th>{canEdit && <th />}</tr></thead>
+            <thead><tr><th>{TA.shop}</th><th className="n">{TA.bill}</th><th className="n">{TA.cash}</th><th className="n">GPay</th><th className="n">{TA.bal}</th>{canEdit && <th />}</tr></thead>
             <tbody>
               {trip.visited.map((d) => (
                 <tr key={d.deliveryId}>
                   <td>{d.shopName}</td><td className="n">{inr(d.bill)}</td>
-                  <td className="n">{inr(d.received)}{d.lateGpay > 0 && <small className="lg">+ GPay {inr(d.lateGpay)}</small>}</td>
-                  <td>{modeWord(d.mode)}</td><td className="n">{inr(d.newBalance)}</td>
+                  <td className="n">{inr(d.cash)}</td>
+                  <td className="n">{inr(d.gpay + d.lateGpay)}{d.lateGpay > 0 && <small className="lg">{TA.gpayLater} {inr(d.lateGpay)}</small>}</td>
+                  <td className="n">{inr(d.newBalance)}</td>
                   {/* Payment can be corrected until the trip is closed (e.g. GPay that came later). */}
                   {canEdit && <td><button className="btn ghost sm" onClick={() => onEditPayment(d.deliveryId)} aria-label={`Edit payment ${d.shopName}`}>✎</button></td>}
                 </tr>
@@ -120,8 +121,9 @@ export function ReportSheet({ number, trip, today, onClose, onClosed, onEditLoad
             <tfoot>
               <tr>
                 <td>{TA.total}</td><td className="n">{inr(sumVisited('bill'))}</td>
-                <td className="n">{inr(sumVisited('received'))}{sumVisited('lateGpay') > 0 && <small className="lg">+ GPay {inr(sumVisited('lateGpay'))}</small>}</td>
-                <td /><td className="n">{inr(sumVisited('newBalance'))}</td>{canEdit && <td />}
+                <td className="n">{inr(sumVisited('cash'))}</td>
+                <td className="n">{inr(sumVisited('gpay') + sumVisited('lateGpay'))}{sumVisited('lateGpay') > 0 && <small className="lg">{TA.gpayLater} {inr(sumVisited('lateGpay'))}</small>}</td>
+                <td className="n">{inr(sumVisited('newBalance'))}</td>{canEdit && <td />}
               </tr>
             </tfoot>
           </table>

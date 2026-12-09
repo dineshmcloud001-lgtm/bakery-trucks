@@ -21,8 +21,8 @@ export interface TripRow {
 export interface TripLoadRow { trip_id: string; product_id: string; taken_qty: number; price_snapshot: number }
 export interface DeliveryItemRow { delivery_id: string; product_id: string; given_qty: number; return_qty: number; price_snapshot: number }
 export interface DeliveryRow {
-  id: string; trip_id: string; shop_id: string; delivered_at: string; payment_mode: PaymentMode;
-  amount_received: number; late_gpay: number; net_bill: number; prev_balance: number; new_balance: number;
+  id: string; trip_id: string; shop_id: string; delivered_at: string;
+  cash_received: number; gpay_received: number; late_gpay: number; net_bill: number; prev_balance: number; new_balance: number;
   delivery_items: DeliveryItemRow[];
 }
 /** A payment a shop made outside a trip entry (e.g. GPay after the trip was closed). */

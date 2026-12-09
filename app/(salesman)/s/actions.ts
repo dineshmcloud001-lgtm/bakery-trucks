@@ -32,9 +32,10 @@ const Lines = z.array(z.object({
   back: z.number().int().min(0),
 })).max(200);
 
+// Paid at the shop: cash and GPay can both be used (owner decision, 9 Dec).
 const Entry = z.object({
-  mode: z.enum(['CASH', 'GPAY']),
-  received: z.number().int().min(0),
+  cash: z.number().int().min(0),
+  gpay: z.number().int().min(0),
   lines: Lines,
 });
 
@@ -52,8 +53,8 @@ export async function saveDelivery(shopId: string, input: z.input<typeof Entry>)
   const [, tripId] = await checkedRead(requireSalesman, () => myTripId(supabase));
   if (!tripId) return { error: 'noTrip' };
   const { data, error } = await supabase.rpc('save_delivery', {
-    p_trip_id: tripId, p_shop_id: shopId, p_mode: parsed.data.mode,
-    p_received: parsed.data.received, p_lines: toRpcLines(parsed.data.lines),
+    p_trip_id: tripId, p_shop_id: shopId, p_cash: parsed.data.cash,
+    p_gpay: parsed.data.gpay, p_lines: toRpcLines(parsed.data.lines),
   });
   if (error) return { error: errorKey(error) };
   done();
@@ -67,8 +68,8 @@ export async function editDelivery(deliveryId: string, input: z.input<typeof Ent
   if (!parsed.success || !z.uuid().safeParse(deliveryId).success) return { error: 'err_GENERIC' };
   const supabase = await createClient();
   const { error } = await supabase.rpc('edit_delivery', {
-    p_delivery_id: deliveryId, p_mode: parsed.data.mode,
-    p_received: parsed.data.received, p_lines: toRpcLines(parsed.data.lines),
+    p_delivery_id: deliveryId, p_cash: parsed.data.cash,
+    p_gpay: parsed.data.gpay, p_lines: toRpcLines(parsed.data.lines),
   });
   if (error) return { error: errorKey(error) };
   done();

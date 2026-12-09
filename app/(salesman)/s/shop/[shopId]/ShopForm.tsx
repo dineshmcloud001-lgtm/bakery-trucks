@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import * as calc from '@/lib/calc';
 import { dict, fill, type Lang, type TKey } from '@/lib/i18n';
-import { balanceParts, balanceText, inr, toInt } from '@/lib/format';
+import { balanceParts, balanceText, inr, paidText, toInt } from '@/lib/format';
 import { Stepper } from '@/components/ui/Stepper';
 import { Confirm } from '@/components/ui/Sheet';
 import { SHeader } from '../../SHeader';
@@ -23,8 +23,8 @@ export interface ShopFormProps {
   prevBalance: number;
   items: FormItem[];             // loaded items (+ items already in this entry)
   extra: FormItem[];             // other items, for "Take back an item not on the truck"
-  mode: calc.PaymentMode;
-  received: number | null;
+  cash: number | null;           // null = new entry (empty boxes)
+  gpay: number | null;
   lateGpay: number;              // GPay that came after the visit (admin adds it); kept on save
 }
 
@@ -32,16 +32,22 @@ export interface ShopFormProps {
 interface Draft {
   q: Record<string, { give: number; back: number }>;
   extra: string[];               // ids picked from the "not on truck" list
-  mode: calc.PaymentMode;
-  received: string;              // digits as typed
+  cash: string;                  // digits as typed
+  gpay: string;
 }
 
 const PREFIX = 'bt-draft:';
 
 function readDraft(key: string): Draft | null {
   try {
-    const d = JSON.parse(localStorage.getItem(key) ?? 'null') as Draft | null;
-    return d && typeof d.q === 'object' && Array.isArray(d.extra) ? d : null;
+    const d = JSON.parse(localStorage.getItem(key) ?? 'null') as (Draft & { mode?: string; received?: string }) | null;
+    if (!d || typeof d.q !== 'object' || !Array.isArray(d.extra)) return null;
+    // A draft saved before the cash + GPay split (one mode + one amount).
+    if (d.cash === undefined && d.gpay === undefined) {
+      const r = d.received ?? '';
+      return { q: d.q, extra: d.extra, cash: d.mode === 'GPAY' ? '' : r, gpay: d.mode === 'GPAY' ? r : '' };
+    }
+    return { q: d.q, extra: d.extra, cash: d.cash ?? '', gpay: d.gpay ?? '' };
   } catch { return null; }
 }
 
@@ -60,8 +66,8 @@ export default function ShopForm(p: ShopFormProps) {
     return {
       q: Object.fromEntries(p.items.map((i) => [i.id, { give: i.give, back: i.back }])),
       extra: [],
-      mode: p.mode,
-      received: p.received === null ? '' : String(p.received),
+      cash: p.cash ? String(p.cash) : '',
+      gpay: p.gpay ? String(p.gpay) : '',
     };
   });
   const [err, setErr] = useState<TKey | null>(null);
@@ -82,7 +88,8 @@ export default function ShopForm(p: ShopFormProps) {
     setDraft((d) => ({ ...d, q: { ...d.q, [id]: { ...(d.q[id] ?? { give: 0, back: 0 }), [k]: v } } }));
   };
 
-  // Business rules from lib/calc.ts: bill = Σ (give − back) × price; balance after = old + bill − received − GPay later.
+  // Business rules from lib/calc.ts: bill = Σ (give − back) × price;
+  // balance after = old + bill − (cash + GPay at the shop + GPay that came later).
   const lines = all
     .map((i) => {
       const q = draft.q[i.id] ?? { give: 0, back: 0 };
@@ -92,15 +99,16 @@ export default function ShopForm(p: ShopFormProps) {
     })
     .filter((l) => l.give > 0 || l.back > 0);
   const bill = calc.shopBill(lines);
-  const received = toInt(draft.received);
+  const cash = toInt(draft.cash);
+  const gpay = toInt(draft.gpay);
+  const paid = calc.paidTotal({ cash, gpay, lateGpay: p.lateGpay });
   const due = p.prevBalance + bill;
-  const balanceAfter = calc.newShopBalance(p.prevBalance, bill, received, p.lateGpay);
-  const modeName = draft.mode === 'GPAY' ? 'GPay' : t.cashMode;
+  const balanceAfter = calc.newShopBalance(p.prevBalance, bill, paid);
 
   function trySave() {
     if (!lines.length) return setErr('needItem');
     // Owner rule: no overpaying. Money received can't be more than the total to collect.
-    if (received + p.lateGpay > calc.maxReceivable(p.prevBalance, bill)) return setErr('err_OVERPAID');
+    if (paid > calc.maxReceivable(p.prevBalance, bill)) return setErr('err_OVERPAID');
     setErr(null);
     setAsk('save');
   }
@@ -115,7 +123,7 @@ export default function ShopForm(p: ShopFormProps) {
   }
 
   const payload = () => ({
-    mode: draft.mode, received,
+    cash, gpay,
     lines: lines.map((l) => ({ productId: l.itemId, give: l.give, back: l.back })),
   });
   const commit = () => run(
@@ -174,19 +182,14 @@ export default function ShopForm(p: ShopFormProps) {
           <Row cls="tot" parts={balanceParts(due, t.due, t.owedToShop)} />
         </div>
 
-        <h3>{t.mode}</h3>
-        <div className="pay">
-          {(['CASH', 'GPAY'] as const).map((m) => (
-            <button key={m} type="button" className={draft.mode === m ? 'on' : ''} aria-pressed={draft.mode === m}
-              onClick={() => setDraft((d) => ({ ...d, mode: m }))}>
-              {m === 'CASH' ? `💵 ${t.cashMode}` : '📱 GPay'}
-            </button>
-          ))}
-        </div>
-
-        <h3><label htmlFor="recv">{t.recv} ₹</label></h3>
-        <input id="recv" className="bigin" inputMode="numeric" placeholder="0" value={draft.received}
-          onChange={(e) => { setErr(null); setDraft((d) => ({ ...d, received: e.target.value.replace(/\D/g, '').slice(0, 9) })); }} />
+        {/* A shop can pay part cash and part GPay (owner decision, 9 Dec). Leave a box empty for ₹0. */}
+        <h3>{t.recv}</h3>
+        <label className="pl" htmlFor="cash">💵 {t.cashMode} ₹</label>
+        <input id="cash" className="bigin" inputMode="numeric" placeholder="0" value={draft.cash}
+          onChange={(e) => { setErr(null); setDraft((d) => ({ ...d, cash: e.target.value.replace(/\D/g, '').slice(0, 9) })); }} />
+        <label className="pl" htmlFor="gpay">📱 GPay ₹</label>
+        <input id="gpay" className="bigin" inputMode="numeric" placeholder="0" value={draft.gpay}
+          onChange={(e) => { setErr(null); setDraft((d) => ({ ...d, gpay: e.target.value.replace(/\D/g, '').slice(0, 9) })); }} />
         {p.lateGpay > 0 && <div className="sum"><div><span>📱 {t.lateGpay}</span><b>{inr(p.lateGpay)}</b></div></div>}
 
         <div className="sum"><Row cls="tot" parts={balanceParts(balanceAfter, t.newBal, t.owedToShop)} /></div>
@@ -198,7 +201,7 @@ export default function ShopForm(p: ShopFormProps) {
 
       {ask === 'save' && (
         <Confirm ok busy={busy} yes={t.yesSave} no={t.no} onYes={commit} onNo={() => setAsk(null)}
-          text={`${t.bill} ${inr(bill)} · ${modeName} ${inr(received)} · ${balanceText(balanceAfter, t.newBal, t.owedToShop)}. ${t.saveQ}`} />
+          text={`${t.bill} ${inr(bill)} · ${paidText({ cash, gpay }, { cash: t.cashMode, gpay: t.gpay, later: t.lateGpay })} · ${balanceText(balanceAfter, t.newBal, t.owedToShop)}. ${t.saveQ}`} />
       )}
       {ask === 'remove' && (
         <Confirm busy={busy} yes={t.yesUndo} no={t.no} onYes={remove} onNo={() => setAsk(null)}

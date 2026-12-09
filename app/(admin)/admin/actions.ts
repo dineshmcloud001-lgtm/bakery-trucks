@@ -77,15 +77,16 @@ export async function editTripLoad(input: z.input<typeof EditTripLoad>): Promise
 
 const EditPayment = z.object({
   deliveryId: z.uuid(),
-  mode: z.enum(['CASH', 'GPAY']),
-  received: z.number().int().min(0, 'Amounts can’t be negative.'),
+  cash: z.number().int().min(0, 'Amounts can’t be negative.'),
+  gpay: z.number().int().min(0, 'Amounts can’t be negative.'),
   lateGpay: z.number().int().min(0, 'Amounts can’t be negative.'),
 });
 
 /**
  * Admin edits a shop entry's payment only (items and bill stay as the salesman entered them),
- * until the trip is closed. lateGpay = GPay the shop sent after the visit: it lowers the shop
- * balance and counts in the day's GPay, but never changes expected cash.
+ * until the trip is closed: cash and GPay paid at the shop, and lateGpay = GPay the shop sent
+ * after the visit. GPay lowers the shop balance and counts in the day's GPay; only cash
+ * changes expected cash.
  */
 export async function editPayment(input: z.input<typeof EditPayment>): Promise<ActionResult> {
   await requireAdmin();
@@ -94,7 +95,7 @@ export async function editPayment(input: z.input<typeof EditPayment>): Promise<A
   const d = parsed.data;
   const supabase = await createClient();
   const { error } = await supabase.rpc('edit_payment', {
-    p_delivery_id: d.deliveryId, p_mode: d.mode, p_received: d.received, p_late_gpay: d.lateGpay,
+    p_delivery_id: d.deliveryId, p_cash: d.cash, p_gpay: d.gpay, p_late_gpay: d.lateGpay,
   });
   if (error) return { error: errorText(error) };
   revalidatePath('/admin', 'layout');
