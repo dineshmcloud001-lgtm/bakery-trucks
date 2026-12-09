@@ -41,6 +41,20 @@ export const getMe = cache(async (): Promise<Me | null> => {
   return { userId, role: 'SALESMAN', salesmanId: salesman.id, name: salesman.name };
 });
 
+/**
+ * Runs the role check and a read at the same time: one round trip to the database
+ * instead of two in a row. Only for READS: RLS already limits what the read can return,
+ * and the check still decides. A failed check (redirect) wins over the read's result
+ * or error. Never use this for writes; a write must wait for the check.
+ */
+export async function checkedRead<M, T>(check: () => Promise<M>, read: () => Promise<T>): Promise<[M, T]> {
+  await io(); // reads below may use the clock (todayIST); keep them out of a prerender
+  const data = read();
+  data.catch(() => {}); // if the check redirects, don't also report the read's error
+  const me = await check();
+  return [me, await data];
+}
+
 export async function requireAdmin() {
   const me = await getMe();
   if (!me) redirect('/login/admin');

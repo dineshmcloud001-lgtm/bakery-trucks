@@ -1,5 +1,5 @@
 import { Suspense } from 'react';
-import { requireAdmin } from '@/lib/auth';
+import { checkedRead, requireAdmin } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { todayIST } from '@/lib/dates';
 import { loadTripData, must, TRIP_COLS } from '@/lib/trip-data';
@@ -19,8 +19,8 @@ export default function AdminHome() {
 }
 
 async function DashboardLoader() {
-  await requireAdmin();
-  return <Dashboard {...await loadDashboard()} />;
+  const [, props] = await checkedRead(requireAdmin, loadDashboard);
+  return <Dashboard {...props} />;
 }
 
 /** Today's trucks and trips, plus what Create Trip needs. */

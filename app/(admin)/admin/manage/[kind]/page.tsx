@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
-import { requireAdmin } from '@/lib/auth';
+import { checkedRead, requireAdmin } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { todayIST } from '@/lib/dates';
 import { balanceText, fmtPhone, inr } from '@/lib/format';
@@ -26,9 +26,8 @@ export default function ManageKindPage({ params }: PageProps<'/admin/manage/[kin
 async function KindList({ params }: { params: Promise<{ kind: string }> }) {
   const { kind } = await params;
   if (!isKind(kind)) notFound();
-  await requireAdmin();
   const K = KINDS[kind];
-  const { rows, routes, shops } = await loadRows(kind);
+  const [, { rows, routes, shops }] = await checkedRead(requireAdmin, () => loadRows(kind));
   return (
     <>
       <div className="ah">

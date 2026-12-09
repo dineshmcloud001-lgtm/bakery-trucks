@@ -1,7 +1,7 @@
 'use server';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
-import { requireSalesman } from '@/lib/auth';
+import { checkedRead, requireSalesman } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { rpcCode } from '@/lib/rpc-errors';
 import { todayIST } from '@/lib/dates';
@@ -17,7 +17,10 @@ function errorKey(e: { message?: string }): TKey {
 
 const done = () => revalidatePath('/s', 'layout');
 
-/** Today's trip id comes from the session (RLS), never from the browser. */
+/**
+ * Today's trip id comes from the session (RLS), never from the browser.
+ * Read alongside the login check (checkedRead); the RPC write still waits for both.
+ */
 async function myTripId(supabase: Awaited<ReturnType<typeof createClient>>) {
   const { data } = await supabase.from('trips').select('id').eq('trip_date', todayIST()).maybeSingle();
   return (data?.id as string | undefined) ?? null;
@@ -43,11 +46,10 @@ const toRpcLines = (lines: z.infer<typeof Lines>) =>
  * no-overpaying rule, and writes the entry + items + shop balance in one transaction.
  */
 export async function saveDelivery(shopId: string, input: z.input<typeof Entry>): Promise<SResult> {
-  await requireSalesman();
   const parsed = Entry.safeParse(input);
   if (!parsed.success || !z.uuid().safeParse(shopId).success) return { error: 'err_GENERIC' };
   const supabase = await createClient();
-  const tripId = await myTripId(supabase);
+  const [, tripId] = await checkedRead(requireSalesman, () => myTripId(supabase));
   if (!tripId) return { error: 'noTrip' };
   const { data, error } = await supabase.rpc('save_delivery', {
     p_trip_id: tripId, p_shop_id: shopId, p_mode: parsed.data.mode,
@@ -95,7 +97,6 @@ const NewShop = z.object({
 
 /** + Add new shop: joins today's route, flagged New for the admin to check. */
 export async function addShop(input: z.input<typeof NewShop>): Promise<SResult> {
-  await requireSalesman();
   const parsed = NewShop.safeParse(input);
   if (!parsed.success) {
     const field = parsed.error.issues[0]?.path[0];
@@ -103,7 +104,7 @@ export async function addShop(input: z.input<typeof NewShop>): Promise<SResult> 
   }
   const d = parsed.data;
   const supabase = await createClient();
-  const tripId = await myTripId(supabase);
+  const [, tripId] = await checkedRead(requireSalesman, () => myTripId(supabase));
   if (!tripId) return { error: 'noTrip' };
   const { data, error } = await supabase.rpc('add_shop', {
     p_trip_id: tripId, p_name: d.name, p_area: d.area,
@@ -130,14 +131,13 @@ const Settlement = z.object({
  * After this the salesman can't change anything.
  */
 export async function sendSettlement(input: z.input<typeof Settlement>): Promise<SResult> {
-  await requireSalesman();
   const parsed = Settlement.safeParse(input);
   if (!parsed.success) {
     const tagMissing = parsed.error.issues.some((i) => i.path.includes('tag'));
     return { error: tagMissing ? 'err_NEED_EXPENSE_TAG' : 'err_GENERIC' };
   }
   const supabase = await createClient();
-  const tripId = await myTripId(supabase);
+  const [, tripId] = await checkedRead(requireSalesman, () => myTripId(supabase));
   if (!tripId) return { error: 'noTrip' };
   const { data, error } = await supabase.rpc('send_settlement', {
     p_trip_id: tripId,

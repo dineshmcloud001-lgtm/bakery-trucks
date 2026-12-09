@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { Suspense } from 'react';
-import { requireAdmin } from '@/lib/auth';
+import { checkedRead, requireAdmin } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { BackArrow } from '@/components/ui/Icons';
 import { KINDS, KIND_KEYS } from './kinds';
@@ -22,14 +22,13 @@ export default function ManagePage() {
 }
 
 async function ManageTiles() {
-  await requireAdmin();
   const supabase = await createClient();
-  const counts = await Promise.all(
+  const [, counts] = await checkedRead(requireAdmin, () => Promise.all(
     KIND_KEYS.map(async (k) => {
       const { count } = await supabase.from(KINDS[k].table).select('id', { count: 'exact', head: true }).eq('active', true);
       return count ?? 0;
     }),
-  );
+  ));
   return <Tiles counts={counts} />;
 }
 
