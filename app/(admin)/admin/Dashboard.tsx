@@ -10,6 +10,7 @@ import { TA } from '@/lib/i18n/admin-ta';
 import { logout } from '@/app/login/actions';
 import { CreateTripSheet, type TripOptions } from './CreateTripSheet';
 import { ReportSheet } from './ReportSheet';
+import { EditLoadSheet } from './EditLoadSheet';
 import { ShopsSheet } from './ShopsSheet';
 
 export interface TruckCardData {
@@ -28,7 +29,7 @@ const STATUS = {
   SETTLED: { label: 'Closed', cls: 'b-SETTLED' },
 } as const;
 
-type Open = { kind: 'trip' | 'report' | 'shops'; truckId: string } | null;
+type Open = { kind: 'trip' | 'report' | 'shops' | 'load'; truckId: string } | null;
 
 export function Dashboard({ today, cards, options }: DashboardProps) {
   const live = useLiveRefresh();
@@ -59,7 +60,13 @@ export function Dashboard({ today, cards, options }: DashboardProps) {
       )}
       {open?.kind === 'report' && card && (
         <ReportSheet number={card.number} trip={card.trip} today={today}
-          onClose={() => setOpen(null)} onClosed={() => { setOpen(null); showToast('Trip closed and locked.'); }} />
+          onClose={() => setOpen(null)} onClosed={() => { setOpen(null); showToast('Trip closed and locked.'); }}
+          onEditLoad={() => setOpen({ kind: 'load', truckId: card.truckId })} />
+      )}
+      {open?.kind === 'load' && card?.trip && (
+        <EditLoadSheet number={card.number} trip={card.trip} items={options.items}
+          onClose={() => setOpen({ kind: 'report', truckId: card.truckId })}
+          onSaved={() => { setOpen({ kind: 'report', truckId: card.truckId }); showToast('Load updated.'); }} />
       )}
       {open?.kind === 'shops' && card?.trip && <ShopsSheet number={card.number} trip={card.trip} onClose={() => setOpen(null)} />}
       {toast}

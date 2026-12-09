@@ -4,7 +4,7 @@
  */
 export const RPC_CODES = [
   'NOT_ALLOWED', 'TRIP_NOT_FOUND', 'TRIP_LOCKED', 'TRIP_NOT_SENT', 'BAD_INPUT', 'BAD_MODE', 'BAD_AMOUNT',
-  'NEGATIVE_QTY', 'NEED_ITEM', 'NOT_ENOUGH_STOCK', 'ITEM_NOT_FOUND', 'ITEM_INACTIVE', 'OVERPAID',
+  'NEGATIVE_QTY', 'NEED_ITEM', 'NOT_ENOUGH_STOCK', 'LOAD_BELOW_GIVEN', 'ITEM_NOT_FOUND', 'ITEM_INACTIVE', 'OVERPAID',
   'SHOP_NOT_FOUND', 'SHOP_NOT_ON_ROUTE', 'SHOP_ALREADY_DONE', 'ENTRY_NOT_FOUND',
   'TRUCK_INACTIVE', 'ROUTE_INACTIVE', 'DRIVER_INACTIVE', 'SALESMAN_INACTIVE',
   'TRUCK_HAS_TRIP', 'ROUTE_HAS_TRIP', 'SALESMAN_HAS_TRIP', 'DRIVER_HAS_TRIP',
@@ -44,6 +44,7 @@ export const ADMIN_MESSAGES: Partial<Record<RpcCode | 'GENERIC', string>> = {
   DRIVER_HAS_TRIP: 'This driver already has a trip today.',
   BAD_AMOUNT: 'Amounts can’t be negative.',
   NOT_ENOUGH_STOCK: 'Not enough stock on the truck.',
+  LOAD_BELOW_GIVEN: 'Can’t load less than already given at shops. Fix the shop entry first.',
   OVERPAID: 'Money received is more than the total due.',
   NEED_NAME: 'Name is required.',
   GENERIC: 'Something went wrong. Please try again.',

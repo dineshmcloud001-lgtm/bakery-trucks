@@ -13,8 +13,9 @@ import { TA, modeWord } from '@/lib/i18n/admin-ta';
 const STATUS_WORD = { ON_ROUTE: 'On Road', SENT: 'Back', SETTLED: 'Closed' } as const;
 
 /** Per truck, today: items, money, cash result, visited / not visited. When SENT: close the trip. */
-export function ReportSheet({ number, trip, today, onClose, onClosed }: {
+export function ReportSheet({ number, trip, today, onClose, onClosed, onEditLoad }: {
   number: string; trip: TripView | null; today: string; onClose: () => void; onClosed: () => void;
+  onEditLoad: () => void;
 }) {
   const [err, setErr] = useState('');
   const [pending, startTransition] = useTransition();
@@ -53,7 +54,11 @@ export function ReportSheet({ number, trip, today, onClose, onClosed }: {
         {back}
       </>}
     >
-      <h4>{TA.items}</h4>
+      {/* Load and opening cash can be corrected until the trip is closed (edit_trip_load). */}
+      <div className="hact">
+        <h4>{TA.items}</h4>
+        {trip.status !== 'SETTLED' && <button className="btn ghost sm" onClick={onEditLoad}>✎ Edit load / opening cash</button>}
+      </div>
       <div className="scroll">
         <table>
           {/* Column names as on the paper load sheet */}

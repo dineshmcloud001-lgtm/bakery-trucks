@@ -32,7 +32,7 @@ Never prefix a secret with `NEXT_PUBLIC_`. Set the same variables in a local `.e
 - **Schema as SQL migrations** in `supabase/migrations/*.sql` (Supabase CLI). Generate TypeScript types with `supabase gen types typescript`. Use `@supabase/supabase-js` + `@supabase/ssr`. No ORM, so there's only one source of truth for the schema.
 - Table and column names in **snake_case** (`trip_load`, `price_snapshot`). The model in section 4 maps 1:1.
 - **Multi-row writes go through Postgres functions (RPC)** so they're atomic:
-  `create_trip`, `save_delivery` (delivery + items + shop balance), `edit_delivery`, `cancel_delivery`, `send_settlement`, `close_trip`.
+  `create_trip`, `edit_trip_load`, `save_delivery` (delivery + items + shop balance), `edit_delivery`, `cancel_delivery`, `send_settlement`, `close_trip`.
   Each one checks the caller's role, trip ownership, trip status (`ON_ROUTE` for salesman edits) and live stock, using the same rules as `lib/calc.ts`.
 - **Row Level Security on every table.**
   - Admin: everything.
@@ -98,6 +98,7 @@ proxy.ts
 | Leftover stock | — | Goes back to the warehouse every night. Each trip starts fresh. |
 | Opening cash | — | Optional amount given for change at the start of a trip. Counted in expected cash. |
 | Expenses | single amount | **One or more lines: amount + reason tag** (Diesel, Food, Toll, Other). |
+| Correct the load (9 Dec) | — | **Admin only**, from Report → "✎ Edit load / opening cash", until the trip is **Closed**. Fixes typing mistakes in Create Trip: admin sets the correct **total** per item (no separate top-ups) and the opening cash. An item can't go below what was already given at shops (fix the shop entry first). Items already loaded keep their trip price; a newly added item gets today's price. When `SENT`, expected cash and the difference are recomputed. Audit-logged. |
 | Settlement | salesman submit = settled | Salesman **sends** → status `SENT` (amber "Back – check cash") → admin confirms cash received → `SETTLED` (blue, locked). |
 | Shop pricing | — | Same price for all shops. |
 | Manage | 5 masters | **6 masters**: Drivers, Salesmen, Trucks, **Routes**, Shops, Items. |

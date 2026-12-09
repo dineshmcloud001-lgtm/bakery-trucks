@@ -44,6 +44,37 @@ export async function createTrip(input: z.input<typeof CreateTrip>): Promise<Act
   return {};
 }
 
+const EditTripLoad = z.object({
+  tripId: z.uuid(),
+  openingCash: z.number().int().min(0, 'Opening cash can’t be negative.'),
+  items: z.array(z.object({ productId: z.uuid(), qty: z.number().int().min(0) })),
+});
+
+/**
+ * Edit load / opening cash: fixes a typing mistake in Create Trip after the truck left
+ * (not a top-up; the total per item is replaced). Allowed until the trip is closed.
+ * The database function checks loaded ≥ already given, keeps the trip price of items
+ * already loaded, recomputes expected cash when SENT, and writes the audit log.
+ */
+export async function editTripLoad(input: z.input<typeof EditTripLoad>): Promise<ActionResult> {
+  await requireAdmin();
+  const parsed = EditTripLoad.safeParse(input);
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Please check the form.' };
+  const d = parsed.data;
+  if (!d.items.some((i) => i.qty > 0)) return { error: 'Enter at least one item.' };
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('edit_trip_load', {
+    p_trip_id: d.tripId,
+    p_opening_cash: d.openingCash,
+    // Items left out (or qty 0) are removed from the load.
+    p_items: d.items.filter((i) => i.qty > 0).map((i) => ({ product_id: i.productId, qty: i.qty })),
+  });
+  if (error) return { error: errorText(error) };
+  revalidatePath('/admin', 'layout');
+  return {};
+}
+
 /** "Cash received – close trip": SENT → SETTLED. Locked for everyone after this. */
 export async function closeTrip(tripId: string): Promise<ActionResult> {
   await requireAdmin();

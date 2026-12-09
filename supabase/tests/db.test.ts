@@ -286,3 +286,66 @@ describe('secret key (service_role) privileges', () => {
     expect(await svc(`select count(*) from public.trips`)).toMatch(/permission denied/);
   });
 });
+
+// A second trip (truck 2, Vadapalani, Raja) where admin fixes a wrong load and opening cash.
+describe('edit_trip_load (admin corrects the load and opening cash)', () => {
+  const EL = 'select public.edit_trip_load($1,$2,$3::jsonb)';
+  const Q = (...items: [string, number][]) => JSON.stringify(items.map(([product_id, qty]) => ({ product_id, qty })));
+  const loadOf = async (product: string) => one<{ taken_qty: number; price_snapshot: number }>(
+    'select taken_qty, price_snapshot from public.trip_load where trip_id = $1 and product_id = $2', [ids.trip2, product]);
+
+  it('setup: trip 2 loaded with 10 Bread + 5 Plate Bun, Raja gives 6 Bread', async () => {
+    for (const [k, n] of [['selvam2', 'Selvam Stores'], ['annai', 'Annai Mini Mart']]) {
+      ids[k] = (await one<{ id: string }>('select id from public.shops where name = $1', [n])).id;
+    }
+    const r = await runAs<{ id: string }>(db, ADMIN, CT, [ids.truck2, ids.vada, ids.sathish, ids.raja, 200, Q([ids.bread, 10], [ids.plate, 5])]);
+    expect(r.err).toBeUndefined();
+    ids.trip2 = r.rows![0].id;
+    expect(await errOf(S2, SD, [ids.trip2, ids.selvam2, 'CASH', 0, L([ids.bread, 6, 0])])).toBe('NO ERROR');
+  });
+
+  it('only admin', async () => {
+    expect(await errOf(S2, EL, [ids.trip2, 200, Q([ids.bread, 20])])).toMatch('NOT_ALLOWED');
+  });
+
+  it('loaded can\'t go below what was already given; at least one item', async () => {
+    expect(await errOf(ADMIN, EL, [ids.trip2, 200, Q([ids.bread, 5], [ids.plate, 5])])).toMatch('LOAD_BELOW_GIVEN');
+    expect(await errOf(ADMIN, EL, [ids.trip2, 200, Q([ids.plate, 5])])).toMatch('LOAD_BELOW_GIVEN'); // Bread left out = 0
+    expect(await errOf(ADMIN, EL, [ids.trip2, 200, Q([ids.bread, 0])])).toMatch('NEED_ITEM');
+    expect(await errOf(ADMIN, EL, [ids.trip2, -1, Q([ids.bread, 10])])).toMatch('BAD_AMOUNT');
+  });
+
+  it('lower to exactly given, remove an item, add one at today\'s price; old items keep their price', async () => {
+    await db.exec(`update public.products set price = 50 where name_en = 'Bread'`);
+    expect(await errOf(ADMIN, EL, [ids.trip2, 300, Q([ids.bread, 6], [ids.plate, 0], [ids.cone, 4])])).toBe('NO ERROR');
+    expect(await loadOf(ids.bread)).toEqual({ taken_qty: 6, price_snapshot: 35 });
+    expect(await loadOf(ids.plate)).toBeUndefined();
+    expect(await loadOf(ids.cone)).toEqual({ taken_qty: 4, price_snapshot: 45 });
+    expect((await one<{ c: number }>('select opening_cash c from public.trips where id = $1', [ids.trip2])).c).toBe(300);
+    await db.exec(`update public.products set price = 35 where name_en = 'Bread'`);
+    // Nothing left of Bread on the truck now.
+    expect(await errOf(S2, SD, [ids.trip2, ids.annai, 'CASH', 0, L([ids.bread, 1, 0])])).toMatch('NOT_ENOUGH_STOCK');
+  });
+
+  it('raising the load lets the salesman give more; every change is audit-logged', async () => {
+    expect(await errOf(ADMIN, EL, [ids.trip2, 300, Q([ids.bread, 12], [ids.cone, 4])])).toBe('NO ERROR');
+    expect(await errOf(S2, SD, [ids.trip2, ids.annai, 'CASH', 0, L([ids.bread, 6, 0])])).toBe('NO ERROR');
+    const a = await one<{ n: number; before: { opening_cash: number } }>(
+      `select count(*) over ()::int n, before from public.audit_log where action = 'edit_trip_load' order by id limit 1`);
+    expect(a.n).toBe(2);
+    expect(a.before.opening_cash).toBe(200);
+  });
+
+  it('after SENT: opening cash change recomputes expected cash and difference', async () => {
+    expect(await errOf(S2, SS, [ids.trip2, '{"100":3}', 0, '[]'])).toBe('NO ERROR'); // counted 300 = expected 300
+    expect(await errOf(ADMIN, EL, [ids.trip2, 100, Q([ids.bread, 12], [ids.cone, 4])])).toBe('NO ERROR');
+    const st = await one<{ expected_cash: number; difference: number }>(
+      'select expected_cash, difference from public.settlements where trip_id = $1', [ids.trip2]);
+    expect(st).toEqual({ expected_cash: 100, difference: 200 });
+  });
+
+  it('SETTLED is locked', async () => {
+    expect(await errOf(ADMIN, 'select public.close_trip($1)', [ids.trip2])).toBe('NO ERROR');
+    expect(await errOf(ADMIN, EL, [ids.trip2, 100, Q([ids.bread, 20])])).toMatch('TRIP_LOCKED');
+  });
+});

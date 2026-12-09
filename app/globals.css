@@ -141,6 +141,8 @@ a { color: inherit }
 .dh h3 { font-size: 21px } .dh small { color: var(--mut) }
 .db { padding: 14px 16px; overflow: auto }
 .db h4 { margin: 18px 0 6px; font-size: 17px }
+.hact { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 18px 0 6px } .db .hact h4 { margin: 0 }
+.btn.sm { min-height: 44px; padding: 6px 12px; font-size: 15px }
 .df { padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); display: flex; gap: 10px; justify-content: flex-end; align-items: center; flex-wrap: wrap }
 .df .lv { width: 100%; font-size: 17px; display: flex; justify-content: space-between } .df .lv b { font-size: 22px }
 .df .btn { flex: 1 } .df .err { width: 100%; margin: 0 }
