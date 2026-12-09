@@ -7,6 +7,8 @@ import { createAdminClient, pinPepper } from '@/lib/supabase/admin';
 import { isPin, normalisePhone } from '@/lib/auth-core';
 import { upsertSalesmanLogin } from '@/lib/salesman-login';
 import { KINDS, isKind, type Kind } from './kinds';
+import { ADMIN_MESSAGES, rpcCode } from '@/lib/rpc-errors';
+import type { ShopPaymentRow } from '@/lib/types';
 
 export type SaveResult = { error?: string };
 
@@ -160,4 +162,49 @@ export async function setActive(kind: string, id: string, active: boolean): Prom
   if (error) return { error: 'Could not change. Please try again.' };
   done();
   return {};
+}
+
+
+/* ---------------- Shop payments (money paid outside a trip entry) ---------------- */
+
+/** Last 10 payments of a shop, newest first. */
+export async function listShopPayments(shopId: string): Promise<{ rows?: ShopPaymentRow[]; error?: string }> {
+  await requireAdmin();
+  if (!z.uuid().safeParse(shopId).success) return { error: 'Unknown shop.' };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from('shop_payments')
+    .select('id, shop_id, paid_on, mode, amount, note, prev_balance, new_balance')
+    .eq('shop_id', shopId).order('created_at', { ascending: false }).limit(10);
+  if (error) return { error: 'Could not load payments.' };
+  return { rows: data as ShopPaymentRow[] };
+}
+
+const ShopPayment = z.object({
+  shopId: z.uuid(),
+  mode: z.enum(['CASH', 'GPAY']),
+  amount: z.number().int().min(1, 'Enter the amount paid.'),
+  note: z.string().trim().max(200),
+});
+
+/**
+ * Record a payment on a shop, e.g. GPay that came after the trip was closed.
+ * The database function lowers the balance in the same step (no overpaying) and
+ * writes the audit log. Returns the new balance so the open form can show it.
+ */
+export async function recordShopPayment(input: z.input<typeof ShopPayment>): Promise<{ error?: string; newBalance?: number }> {
+  await requireAdmin();
+  const parsed = ShopPayment.safeParse(input);
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Please check the form.' };
+  const d = parsed.data;
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('record_shop_payment', {
+    p_shop_id: d.shopId, p_mode: d.mode, p_amount: d.amount, p_note: d.note || null,
+  });
+  if (error) {
+    const code = rpcCode(error);
+    return { error: code === 'OVERPAID' ? 'Payment is more than the shop’s balance.' : ADMIN_MESSAGES[code] ?? ADMIN_MESSAGES.GENERIC! };
+  }
+  const { data } = await supabase.from('shops').select('balance').eq('id', d.shopId).maybeSingle();
+  done();
+  return { newBalance: data?.balance };
 }

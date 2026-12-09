@@ -5,6 +5,7 @@ import { BackArrow } from '@/components/ui/Icons';
 import { useToast } from '@/components/ui/Toast';
 import { KINDS, type Kind, type ManageRow } from '../kinds';
 import { saveMaster, setActive } from '../actions';
+import { ShopPayments } from './ShopPayments';
 import { TA } from '@/lib/i18n/admin-ta';
 
 type Editing = { id: string | null; values: Record<string, string>; shopIds: string[]; isNew?: boolean };
@@ -141,6 +142,9 @@ export function ManageList({ kind, rows, routes, shops }: {
           )}
           {kind === 'items' && editing.id && <p className="warn">A new price applies to trips created from today. Old trips keep their price.</p>}
           {kind === 'shops' && editing.isNew && <p className="warn">Added by a salesman on the road. Saving marks it as checked.</p>}
+          {kind === 'shops' && editing.id && (
+            <ShopPayments key={editing.id} shopId={editing.id} onBalance={(b) => set('balance', String(b))} />
+          )}
           {kind === 'salesmen' && editing.id && <p className="warn">Changing the phone number also needs a new PIN (the login uses both).</p>}
         </Sheet>
       )}
