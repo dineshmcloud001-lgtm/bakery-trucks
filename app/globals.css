@@ -251,6 +251,10 @@ tfoot td { font-weight: 700; border-top: 2px solid var(--line); border-bottom: 0
 .sov { position: fixed; inset: 0; background: rgba(20, 12, 6, .55); display: grid; place-items: center; padding: 16px; z-index: 70 }
 .sdlg { background: var(--card); border-radius: 20px; padding: 22px 18px; width: 100%; max-width: 380px; text-align: center }
 .sdlg p { font-size: 21px; font-weight: 700; margin: 0 0 16px; line-height: 1.35 }
+.sdlg { max-height: calc(100dvh - 32px); overflow-y: auto }
+/* Save-shop check table inside the confirm dialog */
+.sdlg .sum { text-align: left; font-size: 18px; margin: 0 0 14px }
+.sum .ln { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 6px; font-weight: 700 }
 .sdlg .btns { display: grid; gap: 10px }
 .S .toast { bottom: 96px }
 .nvbox { background: color-mix(in srgb, #b26a00 12%, var(--card)); border: 2px solid #b26a00; border-radius: 14px; padding: 10px 14px; margin: 12px 0; font-size: 17px }

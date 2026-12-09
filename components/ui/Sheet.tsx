@@ -24,9 +24,10 @@ export function Sheet({ title, sub, onClose, children, footer }: {
   );
 }
 
-/** Salesman confirm dialog: one plain question, two big buttons. */
-export function Confirm({ text, yes, no, ok, onYes, onNo, busy }: {
+/** Salesman confirm dialog: one plain question, two big buttons. `children` (optional) goes above the question. */
+export function Confirm({ text, yes, no, ok, onYes, onNo, busy, children }: {
   text: ReactNode; yes: string; no: string; ok?: boolean; onYes: () => void; onNo: () => void; busy?: boolean;
+  children?: ReactNode;
 }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onNo(); };
@@ -36,6 +37,7 @@ export function Confirm({ text, yes, no, ok, onYes, onNo, busy }: {
   return (
     <div className="sov">
       <div className="sdlg" role="alertdialog" aria-modal="true">
+        {children}
         <p>{text}</p>
         <div className="btns">
           <button className={`big${ok ? ' ok' : ''}`} onClick={onYes} disabled={busy} autoFocus>✔ {yes}</button>

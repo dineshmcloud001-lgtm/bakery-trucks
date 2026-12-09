@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import * as calc from '@/lib/calc';
 import { dict, fill, type Lang, type TKey } from '@/lib/i18n';
-import { balanceParts, balanceText, inr, paidText, toInt } from '@/lib/format';
+import { balanceParts, inr, toInt } from '@/lib/format';
 import { Stepper } from '@/components/ui/Stepper';
 import { Confirm } from '@/components/ui/Sheet';
 import { SHeader } from '../../SHeader';
@@ -120,6 +120,9 @@ export default function ShopForm(p: ShopFormProps) {
     })
     .filter((l) => l.give > 0 || l.back > 0);
   const bill = calc.shopBill(lines);
+  // For the save check: bill = value of items given − value of expired items taken back.
+  const givenValue = calc.shopBill(lines.map((l) => ({ ...l, back: 0 })));
+  const expiredValue = givenValue - bill;
   const cash = toInt(draft.cash);
   const gpay = toInt(draft.gpay);
   const paid = calc.paidTotal({ cash, gpay, lateGpay: p.lateGpay });
@@ -223,8 +226,24 @@ export default function ShopForm(p: ShopFormProps) {
       <div className="sbar"><button type="button" className="big" onClick={trySave} disabled={busy}>✔ {t.saveShop}</button></div>
 
       {ask === 'save' && (
-        <Confirm ok busy={busy} yes={t.yesSave} no={t.no} onYes={commit} onNo={() => setAsk(null)}
-          text={`${t.bill} ${inr(bill)} · ${paidText({ cash, gpay }, { cash: t.cashMode, gpay: t.gpay, later: t.lateGpay })} · ${balanceText(balanceAfter, t.newBal, t.owedToShop)}. ${t.saveQ}`} />
+        <Confirm ok busy={busy} yes={t.yesSave} no={t.no} onYes={commit} onNo={() => setAsk(null)} text={t.saveQ}>
+          {/* The whole sum, line by line, so the salesman can check it before saving. Zero lines are left out. */}
+          <div className="sum">
+            {expiredValue > 0 && <>
+              {givenValue > 0 && <div><span>{t.givenVal}</span><b>{inr(givenValue)}</b></div>}
+              <div><span>{t.expiredVal}</span><b>−{inr(expiredValue)}</b></div>
+            </>}
+            <div className={expiredValue > 0 ? 'ln' : undefined}><span>{t.bill}</span><b>{inr(bill)}</b></div>
+            {p.prevBalance !== 0 && <>
+              <Row cls="" parts={balanceParts(p.prevBalance, t.prevBal, t.owedToShop)} />
+              <Row cls="ln" parts={balanceParts(due, t.due, t.owedToShop)} />
+            </>}
+            {cash > 0 && <div><span>💵 {t.cashMode}</span><b>−{inr(cash)}</b></div>}
+            {gpay > 0 && <div><span>📱 GPay</span><b>−{inr(gpay)}</b></div>}
+            {p.lateGpay > 0 && <div><span>📱 {t.lateGpay}</span><b>−{inr(p.lateGpay)}</b></div>}
+            <Row cls="tot" parts={balanceParts(balanceAfter, t.newBal, t.owedToShop)} />
+          </div>
+        </Confirm>
       )}
       {ask === 'remove' && (
         <Confirm busy={busy} yes={t.yesUndo} no={t.no} onYes={remove} onNo={() => setAsk(null)}

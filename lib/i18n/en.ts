@@ -39,6 +39,8 @@ export const en = {
   no: 'No',
   needItem: 'Please enter at least one item',
   saveQ: 'Save?',
+  givenVal: 'Items given',
+  expiredVal: 'Expired taken back',
   saved: 'Saved ✔',
   bal: 'Balance',
   notOnTruck: 'Take back an item not on the truck',
