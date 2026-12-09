@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import * as calc from '@/lib/calc';
 import { dict, fill, type Lang, type TKey } from '@/lib/i18n';
@@ -34,7 +34,17 @@ interface Draft {
   extra: string[];               // ids picked from the "not on truck" list
   cash: string;                  // digits as typed
   gpay: string;
+  /** ✎ Edit only: the saved numbers this draft started from (see entryStamp). */
+  base?: string;
 }
+
+/**
+ * The saved entry's numbers, as a short text. An edit draft is used only while the entry
+ * still has these numbers. If it changed since (e.g. admin added GPay later), the phone's
+ * copy is out of date and the screen starts from the saved entry instead.
+ */
+const entryStamp = (p: ShopFormProps) =>
+  JSON.stringify([p.cash, p.gpay, p.lateGpay, p.items.map((i) => [i.id, i.give, i.back])]);
 
 const PREFIX = 'bt-draft:';
 
@@ -45,16 +55,20 @@ function readDraft(key: string): Draft | null {
     // A draft saved before the cash + GPay split (one mode + one amount).
     if (d.cash === undefined && d.gpay === undefined) {
       const r = d.received ?? '';
-      return { q: d.q, extra: d.extra, cash: d.mode === 'GPAY' ? '' : r, gpay: d.mode === 'GPAY' ? r : '' };
+      return { q: d.q, extra: d.extra, cash: d.mode === 'GPAY' ? '' : r, gpay: d.mode === 'GPAY' ? r : '', base: d.base };
     }
-    return { q: d.q, extra: d.extra, cash: d.cash ?? '', gpay: d.gpay ?? '' };
+    return { q: d.q, extra: d.extra, cash: d.cash ?? '', gpay: d.gpay ?? '', base: d.base };
   } catch { return null; }
 }
 
 export default function ShopForm(p: ShopFormProps) {
   const t = dict(p.lang);
   const router = useRouter();
-  const key = `${PREFIX}${p.tripId}:${p.shop.id}:${p.deliveryId ?? 'new'}`;
+  const keyFor = (entry: string) => `${PREFIX}${p.tripId}:${p.shop.id}:${entry}`;
+  const key = keyFor(p.deliveryId ?? 'new');
+  const base = p.deliveryId ? entryStamp(p) : undefined;
+  // Set once the save (or cancel) went through: from then on nothing is written to the phone.
+  const finished = useRef(false);
 
   const [draft, setDraft] = useState<Draft>(() => {
     // Drafts from older trips are no use any more.
@@ -62,8 +76,11 @@ export default function ShopForm(p: ShopFormProps) {
       if (k.startsWith(PREFIX) && !k.startsWith(`${PREFIX}${p.tripId}:`)) localStorage.removeItem(k);
     }
     const saved = readDraft(key);
-    if (saved) return saved;
+    // New entry: always resume. Edit: only if the saved entry hasn't changed since the draft began.
+    if (saved && saved.base === base) return saved;
+    if (saved) localStorage.removeItem(key);
     return {
+      base,
       q: Object.fromEntries(p.items.map((i) => [i.id, { give: i.give, back: i.back }])),
       extra: [],
       cash: p.cash ? String(p.cash) : '',
@@ -74,7 +91,11 @@ export default function ShopForm(p: ShopFormProps) {
   const [ask, setAsk] = useState<null | 'save' | 'remove'>(null);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => { localStorage.setItem(key, JSON.stringify(draft)); }, [key, draft]);
+  useEffect(() => {
+    // After a save the page reloads with the new entry (key …:new → …:<entry id>). Writing the
+    // draft again then would leave a stale copy that a later ✎ Edit would open.
+    if (!finished.current) localStorage.setItem(key, JSON.stringify({ ...draft, base }));
+  }, [key, draft, base]);
   const clearDraft = () => localStorage.removeItem(key);
 
   const loaded = p.items.filter((i) => i.loaded);
@@ -118,7 +139,9 @@ export default function ShopForm(p: ShopFormProps) {
     let res: SResult;
     try { res = await action(); } catch { res = { error: 'err_OFFLINE' }; }
     if (res.error) { setBusy(false); setAsk(null); setErr(res.error); return; }
+    finished.current = true;
     clearDraft();
+    if (res.id) localStorage.removeItem(keyFor(res.id));   // in case the reloaded page already wrote it
     router.push(`/s?m=${flash}`);
   }
 
