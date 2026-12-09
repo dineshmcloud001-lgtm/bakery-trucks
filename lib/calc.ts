@@ -35,6 +35,9 @@ const sum = <T>(a: readonly T[], f: (x: T) => number) => a.reduce((s, x) => s + 
 /** bill = Σ (give − takeBack) × priceSnapshot. Negative when expired returns exceed today's supply. */
 export const shopBill = (lines: DeliveryLine[]) => sum(lines, l => (l.give - l.back) * l.priceSnapshot);
 
+/** Value of the expired items taken back = Σ takeBack × priceSnapshot. bill = given value − this. */
+export const expiredValue = (lines: DeliveryLine[]) => sum(lines, l => l.back * l.priceSnapshot);
+
 /**
  * Unpaid amount stays on the shop's running balance; paying more clears old dues.
  * newBalance = prevBalance + bill − paid, where paid = cash + GPay at the shop (+ GPay that came later).

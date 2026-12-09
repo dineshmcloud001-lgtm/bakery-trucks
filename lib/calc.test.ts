@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildDelivery, canMoveTo, cashCollected, cashDifference, cashResult, countedCash, creditAdded,
-  expectedCash, expiredBackQty, formatINR, gpayCollected, leftOnTruck, maxReceivable, newShopBalance, shopBill,
+  expectedCash, expiredBackQty, expiredValue, formatINR, gpayCollected, leftOnTruck, maxReceivable, newShopBalance, shopBill,
   type Delivery, type Trip,
 } from './calc';
 
@@ -17,6 +17,11 @@ describe('shop bill and balance', () => {
   });
   it('bill can be negative when returns exceed supply', () => {
     expect(shopBill([{ itemId: 'bread', give: 0, back: 3, priceSnapshot: 33 }])).toBe(-99);
+  });
+  it('expired value = Σ back × price; bill + expired = value given', () => {
+    const lines = [{ itemId: 'bread', give: 8, back: 1, priceSnapshot: 33 }, { itemId: 'bun', give: 0, back: 2, priceSnapshot: 24 }];
+    expect(expiredValue(lines)).toBe(33 + 2 * 24);
+    expect(shopBill(lines) + expiredValue(lines)).toBe(8 * 33);
   });
   it('unpaid amount adds to balance; overpayment clears old dues', () => {
     expect(newShopBalance(0, 375, 300)).toBe(75);

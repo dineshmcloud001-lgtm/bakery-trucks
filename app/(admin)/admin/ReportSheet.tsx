@@ -31,7 +31,7 @@ export function ReportSheet({ number, trip, today, onClose, onClosed, onEditLoad
 
   // Column totals for the two tables (grand total row).
   const sumItems = (k: 'loaded' | 'given' | 'back' | 'left') => trip.items.reduce((a, i) => a + i[k], 0);
-  const sumVisited = (k: 'bill' | 'cash' | 'gpay' | 'lateGpay' | 'newBalance') => trip.visited.reduce((a, d) => a + d[k], 0);
+  const sumVisited = (k: 'bill' | 'expired' | 'cash' | 'gpay' | 'lateGpay' | 'newBalance') => trip.visited.reduce((a, d) => a + d[k], 0);
   const canEdit = trip.status !== 'SETTLED';
 
   const st = trip.settlement;
@@ -127,7 +127,9 @@ export function ReportSheet({ number, trip, today, onClose, onClosed, onEditLoad
             <tbody>
               {trip.visited.map((d) => (
                 <tr key={d.deliveryId}>
-                  <td>{d.shopName}</td><td className="n">{inr(d.bill)}</td>
+                  <td>{d.shopName}</td>
+                  {/* Expired taken back is shown under the bill, so a small or negative bill makes sense. */}
+                  <td className="n">{inr(d.bill)}{d.expired > 0 && <small className="lg ex">{TA.back} <span>−{inr(d.expired)}</span></small>}</td>
                   <td className="n">{inr(d.cash)}</td>
                   <td className="n">{inr(d.gpay + d.lateGpay)}{d.lateGpay > 0 && <small className="lg">{TA.gpayLater} <span>{inr(d.lateGpay)}</span></small>}</td>
                   <td className="n">{inr(d.newBalance)}</td>
@@ -138,7 +140,7 @@ export function ReportSheet({ number, trip, today, onClose, onClosed, onEditLoad
             </tbody>
             <tfoot>
               <tr>
-                <td>{TA.total}</td><td className="n">{inr(sumVisited('bill'))}</td>
+                <td>{TA.total}</td><td className="n">{inr(sumVisited('bill'))}{sumVisited('expired') > 0 && <small className="lg ex">{TA.back} <span>−{inr(sumVisited('expired'))}</span></small>}</td>
                 <td className="n">{inr(sumVisited('cash'))}</td>
                 <td className="n">{inr(sumVisited('gpay') + sumVisited('lateGpay'))}{sumVisited('lateGpay') > 0 && <small className="lg">{TA.gpayLater} <span>{inr(sumVisited('lateGpay'))}</span></small>}</td>
                 <td className="n">{inr(sumVisited('newBalance'))}</td>{canEdit && <td />}

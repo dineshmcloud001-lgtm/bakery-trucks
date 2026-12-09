@@ -121,8 +121,8 @@ export default function ShopForm(p: ShopFormProps) {
     .filter((l) => l.give > 0 || l.back > 0);
   const bill = calc.shopBill(lines);
   // For the save check: bill = value of items given − value of expired items taken back.
-  const givenValue = calc.shopBill(lines.map((l) => ({ ...l, back: 0 })));
-  const expiredValue = givenValue - bill;
+  const expiredValue = calc.expiredValue(lines);
+  const givenValue = bill + expiredValue;
   const cash = toInt(draft.cash);
   const gpay = toInt(draft.gpay);
   const paid = calc.paidTotal({ cash, gpay, lateGpay: p.lateGpay });
