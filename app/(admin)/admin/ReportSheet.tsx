@@ -129,7 +129,7 @@ export function ReportSheet({ number, trip, today, onClose, onClosed, onEditLoad
                 <tr key={d.deliveryId}>
                   <td>{d.shopName}</td><td className="n">{inr(d.bill)}</td>
                   <td className="n">{inr(d.cash)}</td>
-                  <td className="n">{inr(d.gpay + d.lateGpay)}{d.lateGpay > 0 && <small className="lg">{TA.gpayLater} {inr(d.lateGpay)}</small>}</td>
+                  <td className="n">{inr(d.gpay + d.lateGpay)}{d.lateGpay > 0 && <small className="lg">{TA.gpayLater} <span>{inr(d.lateGpay)}</span></small>}</td>
                   <td className="n">{inr(d.newBalance)}</td>
                   {/* Payment can be corrected until the trip is closed (e.g. GPay that came later). */}
                   {canEdit && <td><button className="btn ghost sm" onClick={() => onEditPayment(d.deliveryId)} aria-label={`Edit payment ${d.shopName}`}>✎</button></td>}
@@ -140,7 +140,7 @@ export function ReportSheet({ number, trip, today, onClose, onClosed, onEditLoad
               <tr>
                 <td>{TA.total}</td><td className="n">{inr(sumVisited('bill'))}</td>
                 <td className="n">{inr(sumVisited('cash'))}</td>
-                <td className="n">{inr(sumVisited('gpay') + sumVisited('lateGpay'))}{sumVisited('lateGpay') > 0 && <small className="lg">{TA.gpayLater} {inr(sumVisited('lateGpay'))}</small>}</td>
+                <td className="n">{inr(sumVisited('gpay') + sumVisited('lateGpay'))}{sumVisited('lateGpay') > 0 && <small className="lg">{TA.gpayLater} <span>{inr(sumVisited('lateGpay'))}</span></small>}</td>
                 <td className="n">{inr(sumVisited('newBalance'))}</td>{canEdit && <td />}
               </tr>
             </tfoot>
