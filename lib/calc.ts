@@ -8,8 +8,6 @@ export type PaymentMode = 'CASH' | 'GPAY';
 export type TripStatus = 'ON_ROUTE' | 'SENT' | 'SETTLED';
 
 export const DENOMINATIONS = [500, 200, 100, 50, 20, 10] as const;
-export const EXPENSE_TAGS = ['Diesel', 'Food', 'Toll', 'Other'] as const;
-export type ExpenseTag = (typeof EXPENSE_TAGS)[number];
 
 export interface LoadLine { itemId: string; qty: number; priceSnapshot: number }
 export interface DeliveryLine { itemId: string; give: number; back: number; priceSnapshot: number }
@@ -26,7 +24,8 @@ export interface Delivery {
   lines: DeliveryLine[];
 }
 export interface Trip { openingCash: number; status: TripStatus; load: LoadLine[]; deliveries: Delivery[] }
-export interface Expense { amount: number; tag: ExpenseTag }
+/** One expense line. The reasons are a list kept by admin (Manage → Expense reasons). */
+export interface Expense { amount: number }
 export type Denominations = Partial<Record<(typeof DENOMINATIONS)[number], number>>;
 
 const sum = <T>(a: readonly T[], f: (x: T) => number) => a.reduce((s, x) => s + f(x), 0);

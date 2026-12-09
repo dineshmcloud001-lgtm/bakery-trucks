@@ -31,7 +31,7 @@ export interface TripView {
   progress: { done: number; total: number };
   settlement: null | {
     counted: number; expected: number; expensesTotal: number; difference: number;
-    expenses: { amount: number; tag: string }[];
+    expenses: { amount: number; note: string | null; reasonEn: string; reasonTa: string }[];
   };
 }
 
@@ -109,7 +109,10 @@ export function buildTripView(input: {
     settlement: settlement && {
       counted: settlement.counted_cash, expected: settlement.expected_cash,
       expensesTotal: settlement.expenses_total, difference: settlement.difference,
-      expenses: settlement.settlement_expenses.map((e) => ({ amount: e.amount, tag: e.tag })),
+      expenses: settlement.settlement_expenses.map((e) => ({
+        amount: e.amount, note: e.note,
+        reasonEn: e.expense_reasons?.name_en ?? '', reasonTa: e.expense_reasons?.name_ta ?? '',
+      })),
     },
   };
 }

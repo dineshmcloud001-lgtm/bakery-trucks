@@ -2,10 +2,9 @@
 // Money is always whole rupees.
 import type { PaymentMode, TripStatus } from './calc';
 
-export type ExpenseTagDb = 'DIESEL' | 'FOOD' | 'TOLL' | 'OTHER';
-export const EXPENSE_TAGS_DB: readonly ExpenseTagDb[] = ['DIESEL', 'FOOD', 'TOLL', 'OTHER'];
-
 export interface ProductRow { id: string; name_en: string; name_ta: string; price: number; sort_order: number; active: boolean }
+/** Expense reasons: a master list kept by admin in Manage (Diesel, Food, Toll, …). */
+export interface ExpenseReasonRow { id: string; name_en: string; name_ta: string; sort_order: number; active: boolean }
 export interface TruckRow { id: string; number: string; active: boolean }
 export interface DriverRow { id: string; name: string; phone: string | null; active: boolean }
 export interface SalesmanRow { id: string; name: string; phone: string; user_id: string | null; active: boolean }
@@ -33,5 +32,5 @@ export interface ShopPaymentRow {
 export interface SettlementRow {
   id: string; trip_id: string; denominations: Record<string, number>; coins: number; counted_cash: number;
   expected_cash: number; expenses_total: number; difference: number; submitted_at: string;
-  settlement_expenses: { amount: number; tag: ExpenseTagDb }[];
+  settlement_expenses: { amount: number; note: string | null; expense_reasons: { name_en: string; name_ta: string } | null }[];
 }

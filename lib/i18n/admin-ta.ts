@@ -31,7 +31,7 @@ export const TA = {
   tally: '✔ பணம் சரி',
   short: 'குறைவு',
   extra: 'அதிகம்',
-  tags: { DIESEL: ta.DIESEL, FOOD: ta.FOOD, TOLL: ta.TOLL, OTHER: ta.OTHER } as Record<string, string>,
+  reason: 'காரணம்',
 
   // stock (Items table columns, as on the paper load sheet)
   items: 'பொருட்கள்',

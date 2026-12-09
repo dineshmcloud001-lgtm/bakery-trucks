@@ -197,17 +197,32 @@ describe('add_shop', () => {
 });
 
 describe('send_settlement', () => {
-  it('validates notes and expense reasons', async () => {
+  const reason = async (name: string) => (await one<{ id: string }>('select id from public.expense_reasons where name_en = $1', [name])).id;
+  it('validates notes and expense reasons (from the admin list, active only, note ≤ 100)', async () => {
     expect(await errOf(S1, SS, [ids.trip1, '{"2000":1}', 0, '[]'])).toMatch('BAD_DENOMINATIONS');
     expect(await errOf(S1, SS, [ids.trip1, '{}', 0, '[{"amount":50}]'])).toMatch('NEED_EXPENSE_TAG');
+    const toll = await reason('Toll');
+    await db.exec(`update public.expense_reasons set active = false where name_en = 'Toll'`);
+    expect(await errOf(S1, SS, [ids.trip1, '{}', 0, JSON.stringify([{ amount: 50, reason_id: toll }])])).toMatch('NEED_EXPENSE_TAG');
+    await db.exec(`update public.expense_reasons set active = true where name_en = 'Toll'`);
+    expect(await errOf(S1, SS, [ids.trip1, '{}', 0, JSON.stringify([{ amount: 50, reason_id: toll, note: 'x'.repeat(101) }])])).toMatch('BAD_INPUT');
+  });
+  it('salesman reads the reasons but cannot change them', async () => {
+    expect(await count(S1, 'expense_reasons')).toBe(4);
+    await runAs(db, S1, `update public.expense_reasons set name_en = 'X'`);   // RLS: 0 rows
+    expect((await one<{ n: number }>(`select count(*)::int n from public.expense_reasons where name_en = 'X'`)).n).toBe(0);
+    expect(await errOf(ADMIN, `insert into public.expense_reasons (name_en, name_ta, sort_order) values ('Puncture', 'பஞ்சர்', 5)`)).toBe('NO ERROR');
+    expect(await errOf(ADMIN, `delete from public.expense_reasons where name_en = 'Puncture'`)).toMatch(/permission denied/);
   });
   it('computes difference = counted + expenses − (opening + cash)', async () => {
     // expected = 500 + 1193 (Anbu cash) = 1693; counted = 500 + 2×100 + 15 = 715; expenses 100
-    const r = await runAs<{ diff: number }>(db, S1, SS, [ids.trip1, '{"500":1,"100":2}', 15, '[{"amount":100,"tag":"DIESEL"},{"amount":0,"tag":""}]']);
+    const exp = JSON.stringify([{ amount: 100, reason_id: await reason('Diesel'), note: ' Porur bunk ' }, { amount: 0, reason_id: '' }]);
+    const r = await runAs<{ diff: number }>(db, S1, SS, [ids.trip1, '{"500":1,"100":2}', 15, exp]);
     expect(r.err).toBeUndefined();
     expect(r.rows![0].diff).toBe(715 + 100 - 1693);
     expect((await one<{ status: string }>('select status from public.trips where id = $1', [ids.trip1])).status).toBe('SENT');
     expect((await one<{ n: number }>('select count(*)::int n from public.settlement_expenses')).n).toBe(1);
+    expect((await one<{ note: string }>('select note from public.settlement_expenses')).note).toBe('Porur bunk');
   });
   it('after SENT the salesman is locked out', async () => {
     expect(await errOf(S1, SS, [ids.trip1, '{}', 0, '[]'])).toMatch('TRIP_LOCKED');

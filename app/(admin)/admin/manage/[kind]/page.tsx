@@ -5,7 +5,7 @@ import { checkedRead, requireAdmin } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { niceDate, todayIST } from '@/lib/dates';
 import { balanceText, fmtPhone, inr } from '@/lib/format';
-import type { DriverRow, ProductRow, RouteRow, SalesmanRow, ShopRow, TruckRow } from '@/lib/types';
+import type { DriverRow, ExpenseReasonRow, ProductRow, RouteRow, SalesmanRow, ShopRow, TruckRow } from '@/lib/types';
 import { BackArrow } from '@/components/ui/Icons';
 import { KINDS, isKind, type Kind, type ManageRow } from '../kinds';
 import { ManageList } from './ManageList';
@@ -129,6 +129,13 @@ async function loadRows(kind: Kind): Promise<{
       return { ...none, rows: ((data ?? []) as ProductRow[]).map((p) => ({
         id: p.id, active: p.active, main: p.name_en, sub: `${p.name_ta} · ${inr(p.price)}`,
         values: { name_en: p.name_en, name_ta: p.name_ta, price: s(p.price), sort_order: s(p.sort_order) },
+      })) };
+    }
+    case 'reasons': {
+      const { data } = await supabase.from('expense_reasons').select('id, name_en, name_ta, sort_order, active').order('sort_order').order('name_en');
+      return { ...none, rows: ((data ?? []) as ExpenseReasonRow[]).map((r) => ({
+        id: r.id, active: r.active, main: r.name_en, sub: r.name_ta || '—',
+        values: { name_en: r.name_en, name_ta: r.name_ta, sort_order: s(r.sort_order) },
       })) };
     }
   }

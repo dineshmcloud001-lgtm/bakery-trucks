@@ -92,7 +92,7 @@ export function ReportSheet({ number, trip, today, onClose, onClosed, onEditLoad
         <span>{TA.expected}</span><b>{inr(trip.expected)}</b>
         {st && <>
           <span>{TA.counted}</span><b>{inr(st.counted)}</b>
-          <span>{TA.expenses} ({st.expenses.map((e) => `${TA.tags[e.tag] ?? e.tag} ${inr(e.amount)}`).join(', ') || TA.none})</span><b>{inr(st.expensesTotal)}</b>
+          <span>{TA.expenses}</span><b>{inr(st.expensesTotal)}</b>
         </>}
       </div>
       {result
@@ -100,6 +100,24 @@ export function ReportSheet({ number, trip, today, onClose, onClosed, onEditLoad
           : result.kind === 'SHORT' ? <div className="res sh">{TA.short} {inr(result.amount)}</div>
           : <div className="res ex">{TA.extra} {inr(result.amount)}</div>
         : <p className="rt">Cash result shows after the salesman sends end of day.</p>}
+
+      {/* The salesman's expense lines: reason (admin's list) · note · amount. */}
+      {st && <>
+        <h4>🧾 {TA.expenses} ({st.expenses.length})</h4>
+        {st.expenses.length ? (
+          <div className="scroll">
+            <table>
+              <thead><tr><th>{TA.reason}</th><th>{TA.note}</th><th className="n">₹</th></tr></thead>
+              <tbody>
+                {st.expenses.map((e, i) => (
+                  <tr key={i}><td>{e.reasonTa || e.reasonEn}</td><td>{e.note ?? ''}</td><td className="n">{inr(e.amount)}</td></tr>
+                ))}
+              </tbody>
+              <tfoot><tr><td>{TA.total}</td><td /><td className="n">{inr(st.expensesTotal)}</td></tr></tfoot>
+            </table>
+          </div>
+        ) : <div className="empty">{TA.none}</div>}
+      </>}
 
       <h4 className="h-v">✔ {TA.shopsDone} ({trip.visited.length})</h4>
       {trip.visited.length ? (

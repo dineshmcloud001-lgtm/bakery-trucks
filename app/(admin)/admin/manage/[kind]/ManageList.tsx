@@ -31,7 +31,7 @@ export function ManageList({ kind, rows, routes, shops }: {
 
   function openAdd() {
     const values = Object.fromEntries(K.fields.map((f) => [f.key, '']));
-    if (kind === 'items') values.sort_order = String(rows.length + 1);
+    if (kind === 'items' || kind === 'reasons') values.sort_order = String(rows.length + 1);
     setErr('');
     setEditing({ id: null, values, shopIds: [] });
   }
@@ -140,6 +140,7 @@ export function ManageList({ kind, rows, routes, shops }: {
               })}
             </>
           )}
+          {kind === 'reasons' && <p className="warn">Salesmen pick from the switched-on reasons at End of day. Old expenses keep their reason.</p>}
           {kind === 'items' && editing.id && <p className="warn">A new price applies to trips created from today. Old trips keep their price.</p>}
           {kind === 'shops' && editing.isNew && <p className="warn">Added by a salesman on the road. Saving marks it as checked.</p>}
           {kind === 'shops' && editing.id && (

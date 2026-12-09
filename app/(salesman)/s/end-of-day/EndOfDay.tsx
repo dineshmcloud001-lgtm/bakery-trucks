@@ -2,7 +2,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import * as calc from '@/lib/calc';
-import { EXPENSE_TAGS_DB, type ExpenseTagDb } from '@/lib/types';
 import { dict, fill, type Lang, type TKey } from '@/lib/i18n';
 import { inr, toInt } from '@/lib/format';
 import { Stepper } from '@/components/ui/Stepper';
@@ -15,6 +14,8 @@ export interface EndOfDayProps {
   stock: ReactNode;                        // the truck stock table, drawn on the server
   nums: { opening: number; cashIn: number; expected: number; gpay: number; credit: number };
   notVisited: { id: string; name: string; area: string }[];
+  /** Active expense reasons from admin's list, in order; name in the salesman's language. */
+  reasons: { id: string; name: string; en: string }[];
 }
 
 type Step = 1 | 2 | 3 | 4;
@@ -22,15 +23,22 @@ interface Draft {
   step: Step;
   denoms: Partial<Record<(typeof calc.DENOMINATIONS)[number], number>>;
   coins: string;
-  exp: { amt: string; tag: ExpenseTagDb | '' }[];
+  exp: { amt: string; reasonId: string; note: string }[];
 }
 
 const fresh = (): Draft => ({ step: 1, denoms: {}, coins: '', exp: [] });
 
-function readDraft(key: string): Draft | null {
+function readDraft(key: string, reasons: EndOfDayProps['reasons']): Draft | null {
   try {
     const d = JSON.parse(localStorage.getItem(key) ?? 'null') as Draft | null;
-    return d && [1, 2, 3, 4].includes(d.step) && Array.isArray(d.exp) && typeof d.denoms === 'object' ? d : null;
+    if (!d || ![1, 2, 3, 4].includes(d.step) || !Array.isArray(d.exp) || typeof d.denoms !== 'object') return null;
+    // Lines saved before admin managed the reasons had a fixed tag (DIESEL, FOOD, …): match it by name.
+    const exp = d.exp.map((x) => {
+      const old = (x as { tag?: string }).tag;
+      const reasonId = x.reasonId ?? reasons.find((r) => old && r.en.toLowerCase() === old.toLowerCase())?.id ?? '';
+      return { amt: x.amt ?? '', reasonId, note: x.note ?? '' };
+    });
+    return { ...d, exp };
   } catch { return null; }
 }
 
@@ -39,7 +47,7 @@ export default function EndOfDay(p: EndOfDayProps) {
   const t = dict(p.lang);
   const router = useRouter();
   const key = `bt-draft:${p.tripId}:eod`;
-  const [d, setD] = useState<Draft>(() => readDraft(key) ?? fresh());
+  const [d, setD] = useState<Draft>(() => readDraft(key, p.reasons) ?? fresh());
   const [err, setErr] = useState<TKey | null>(null);
   const [ask, setAsk] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -61,7 +69,7 @@ export default function EndOfDay(p: EndOfDayProps) {
   }
   function next() {
     // Every expense with an amount needs a reason.
-    if (d.step === 3 && d.exp.some((x) => toInt(x.amt) > 0 && !x.tag)) return setErr('pickReason');
+    if (d.step === 3 && d.exp.some((x) => toInt(x.amt) > 0 && !p.reasons.some((r) => r.id === x.reasonId))) return setErr('pickReason');
     go((d.step + 1) as Step);
   }
 
@@ -72,7 +80,7 @@ export default function EndOfDay(p: EndOfDayProps) {
       res = await sendSettlement({
         denominations: Object.fromEntries(calc.DENOMINATIONS.map((v) => [String(v), d.denoms[v] ?? 0])),
         coins: toInt(d.coins),
-        expenses: d.exp.filter((x) => toInt(x.amt) > 0).map((x) => ({ amount: toInt(x.amt), tag: x.tag as ExpenseTagDb })),
+        expenses: d.exp.filter((x) => toInt(x.amt) > 0).map((x) => ({ amount: toInt(x.amt), reasonId: x.reasonId, note: x.note.trim() })),
       });
     } catch { res = { error: 'err_OFFLINE' }; }
     if (res.error) { setBusy(false); setAsk(false); setErr(res.error); return; }
@@ -109,7 +117,7 @@ export default function EndOfDay(p: EndOfDayProps) {
     body = <>
       <div className="chips" style={{ margin: '0 0 12px' }}>
         <button type="button" className="chip" onClick={() => { setErr(null); setD((x) => ({ ...x, exp: [] })); }}>🚫 {t.noExp}</button>
-        <button type="button" className="chip" onClick={() => setD((x) => ({ ...x, exp: [...x.exp, { amt: '', tag: '' }] }))}>➕ {t.addExp}</button>
+        <button type="button" className="chip" onClick={() => setD((x) => ({ ...x, exp: [...x.exp, { amt: '', reasonId: '', note: '' }] }))}>➕ {t.addExp}</button>
       </div>
       {d.exp.map((x, i) => (
         <div key={i} className="exp">
@@ -119,12 +127,15 @@ export default function EndOfDay(p: EndOfDayProps) {
             <button type="button" className="x" aria-label="Remove"
               onClick={() => setD((y) => ({ ...y, exp: y.exp.filter((_, j) => j !== i) }))}>✕</button>
           </div>
+          {/* Reasons: admin's list (Manage → Expense reasons). */}
           <div className="chips">
-            {EXPENSE_TAGS_DB.map((g) => (
-              <button key={g} type="button" className={`chip${x.tag === g ? ' on' : ''}`} aria-pressed={x.tag === g}
-                onClick={() => setExp(i, { tag: g })}>{t[g]}</button>
+            {p.reasons.map((r) => (
+              <button key={r.id} type="button" className={`chip${x.reasonId === r.id ? ' on' : ''}`} aria-pressed={x.reasonId === r.id}
+                onClick={() => setExp(i, { reasonId: r.id })}>{r.name}</button>
             ))}
           </div>
+          <input className="t" style={{ marginTop: 8 }} placeholder={t.expNote} aria-label={t.expNote} maxLength={100}
+            value={x.note} onChange={(e) => setExp(i, { note: e.target.value })} />
         </div>
       ))}
       <div className="cbox"><span>{t.expTotal}</span><span>{inr(expTotal)}</span></div>

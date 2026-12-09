@@ -1,8 +1,8 @@
-// The 6 master lists in Manage (SPEC-v2 §1). Shared by the pages and the edit sheet.
+// The 7 master lists in Manage (SPEC-v2 §1; expense reasons added 9 Dec). Shared by the pages and the edit sheet.
 // Business field labels in Tamil, technical ones (PIN, names per language, sort order) in English.
 import { TA } from '@/lib/i18n/admin-ta';
 
-export const KIND_KEYS = ['drivers', 'salesmen', 'trucks', 'routes', 'shops', 'items'] as const;
+export const KIND_KEYS = ['drivers', 'salesmen', 'trucks', 'routes', 'shops', 'items', 'reasons'] as const;
 export type Kind = (typeof KIND_KEYS)[number];
 export const isKind = (k: string): k is Kind => (KIND_KEYS as readonly string[]).includes(k);
 
@@ -48,6 +48,15 @@ export const KINDS: Record<Kind, { title: string; icon: string; one: string; tab
       { key: 'name_en', label: 'English name', required: true },
       { key: 'name_ta', label: 'Tamil name' },
       { key: 'price', label: TA.priceRs, required: true, type: 'num' },
+      { key: 'sort_order', label: 'Sort order', type: 'num' },
+    ],
+  },
+  // Reasons the salesman picks for an expense at End of day (Diesel, Food, Toll, …).
+  reasons: {
+    title: 'Expense reasons', icon: '🧾', one: 'Expense reason', table: 'expense_reasons',
+    fields: [
+      { key: 'name_en', label: 'English name', required: true },
+      { key: 'name_ta', label: 'Tamil name' },
       { key: 'sort_order', label: 'Sort order', type: 'num' },
     ],
   },

@@ -121,9 +121,11 @@ const Settlement = z.object({
   // Count of notes per value; the database multiplies and adds (calc.countedCash).
   denominations: z.partialRecord(z.enum(['500', '200', '100', '50', '20', '10']), z.number().int().min(0).max(100_000)),
   coins: z.number().int().min(0).max(10_000_000),
+  // Each expense: amount, a reason from admin's list, an optional short note.
   expenses: z.array(z.object({
     amount: z.number().int().min(1).max(10_000_000),
-    tag: z.enum(['DIESEL', 'FOOD', 'TOLL', 'OTHER']),
+    reasonId: z.uuid(),
+    note: z.string().trim().max(100),
   })).max(50),
 });
 
@@ -135,7 +137,7 @@ const Settlement = z.object({
 export async function sendSettlement(input: z.input<typeof Settlement>): Promise<SResult> {
   const parsed = Settlement.safeParse(input);
   if (!parsed.success) {
-    const tagMissing = parsed.error.issues.some((i) => i.path.includes('tag'));
+    const tagMissing = parsed.error.issues.some((i) => i.path.includes('reasonId'));
     return { error: tagMissing ? 'err_NEED_EXPENSE_TAG' : 'err_GENERIC' };
   }
   const supabase = await createClient();
@@ -145,7 +147,7 @@ export async function sendSettlement(input: z.input<typeof Settlement>): Promise
     p_trip_id: tripId,
     p_denominations: parsed.data.denominations,
     p_coins: parsed.data.coins,
-    p_expenses: parsed.data.expenses,
+    p_expenses: parsed.data.expenses.map((e) => ({ amount: e.amount, reason_id: e.reasonId, note: e.note || null })),
   });
   if (error) return { error: errorKey(error) };
   done();

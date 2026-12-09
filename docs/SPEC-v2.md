@@ -97,13 +97,13 @@ proxy.ts
 | Truck stock | end-of-day view | **Live**: loaded − Σ given, updated at every shop. Give is limited to what's on the truck. |
 | Leftover stock | — | Goes back to the warehouse every night. Each trip starts fresh. |
 | Opening cash | — | Optional amount given for change at the start of a trip. Counted in expected cash. |
-| Expenses | single amount | **One or more lines: amount + reason tag** (Diesel, Food, Toll, Other). |
+| Expenses | single amount | **One or more lines: amount + reason + optional note** (≤ 100 characters). Reasons are a list admin keeps in **Manage → Expense reasons** (English + Tamil name, sort order, switch off; never deleted). Starts with Diesel, Food, Toll, Other (9 Dec). The admin Report shows a table: reason · note · amount, with the total. |
 | Correct the load (9 Dec) | — | **Admin only**, from Report → "✎ Edit load / opening cash", until the trip is **Closed**. Fixes typing mistakes in Create Trip: admin sets the correct **total** per item (no separate top-ups) and the opening cash. An item can't go below what was already given at shops (fix the shop entry first). Items already loaded keep their trip price; a newly added item gets today's price. When `SENT`, expected cash and the difference are recomputed. Audit-logged. |
 | Late GPay (9 Dec) | — | The salesman records "will pay by GPay later" as ₹0 (credit). If the GPay arrives **before admin closes the trip**, admin opens Report → ✎ on the shop and enters **GPay received later** (payment only; items stay). It lowers the shop balance and counts in the day's GPay, but **never** changes cash or expected cash. A shop entry with late GPay can't be cancelled until it is removed. |
 | Shop payments (9 Dec) | — | Money paid **after the trip is closed** (e.g. next-day GPay): Manage → Shops → Edit → **💰 Record payment** (mode, amount, note). Saved as a dated history; the balance goes down at once. No overpaying. Audit-logged. |
 | Settlement | salesman submit = settled | Salesman **sends** → status `SENT` (amber "Back – check cash") → admin confirms cash received → `SETTLED` (blue, locked). |
 | Shop pricing | — | Same price for all shops. |
-| Manage | 5 masters | **6 masters**: Drivers, Salesmen, Trucks, **Routes**, Shops, Items. |
+| Manage | 5 masters | **7 masters**: Drivers, Salesmen, Trucks, **Routes**, Shops, Items, **Expense reasons**. |
 
 ## 2. Formulas (implemented in `lib/calc.ts`)
 
@@ -151,7 +151,8 @@ Delivery(id, tripId, shopId, time, cashReceived, gpayReceived, lateGpay, netBill
 DeliveryItem(id, deliveryId, productId, givenQty, returnQty, priceSnapshot)
 Settlement(id, tripId, denominationsJson, coins, countedCash, expectedCash,
            expensesTotal, difference, submittedAt)
-SettlementExpense(id, settlementId, amount, tag[DIESEL|FOOD|TOLL|OTHER])
+SettlementExpense(id, settlementId, amount, reasonId → ExpenseReason, note?)
+ExpenseReason(id, nameEn, nameTa, sortOrder, active)
 ShopPayment(id, shopId, paidOn, mode[CASH|GPAY], amount, note?, prevBalance, newBalance)
 ```
 Removed: `NOT_STARTED` / `RETURNED` statuses, the `CREDIT` payment mode, and `Delivery.paymentMode` (9 Dec: cash and GPay amounts instead).

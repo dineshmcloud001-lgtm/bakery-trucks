@@ -15,7 +15,7 @@ export const SHOP_COLS = 'id, name, area, phone, balance, route_id, active, is_n
 const DELIVERY_COLS = 'id, trip_id, shop_id, delivered_at, cash_received, gpay_received, late_gpay, net_bill, prev_balance, new_balance, '
   + 'delivery_items(delivery_id, product_id, given_qty, return_qty, price_snapshot)';
 const SETTLEMENT_COLS = 'id, trip_id, denominations, coins, counted_cash, expected_cash, expenses_total, difference, submitted_at, '
-  + 'settlement_expenses(amount, tag)';
+  + 'settlement_expenses(amount, note, expense_reasons(name_en, name_ta))';
 
 /** Supabase returns { data, error }; a failed read should show the error page, not wrong numbers. */
 export function must<T>(res: { data: T | null; error: { message: string } | null }, what: string): T {

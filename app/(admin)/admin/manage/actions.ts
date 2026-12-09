@@ -40,6 +40,11 @@ const SCHEMAS = {
     price: text.min(1, 'Price is required.').pipe(money),
     sort_order: money,
   }),
+  reasons: z.object({
+    name_en: text.min(1, 'English name is required.'),
+    name_ta: text,
+    sort_order: money,
+  }),
   salesmen: z.object({
     name: text.min(1, 'Name is required.'),
     phone: text.transform((v, ctx) => {
@@ -56,6 +61,7 @@ const done = () => revalidatePath('/admin', 'layout');
 function friendly(message: string | undefined): string {
   if (message?.includes('trucks_number_uniq')) return 'This vehicle number already exists.';
   if (message?.includes('routes_name_uniq')) return 'A route with this name already exists.';
+  if (message?.includes('expense_reasons_name_uniq')) return 'This expense reason already exists.';
   if (message?.includes('salesmen_phone_key')) return 'Another salesman has this phone.';
   return 'Could not save. Please try again.';
 }
