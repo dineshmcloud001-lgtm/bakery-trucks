@@ -129,6 +129,16 @@ export default function ShopForm(p: ShopFormProps) {
   const due = p.prevBalance + bill;
   const balanceAfter = calc.newShopBalance(p.prevBalance, bill, paid);
 
+  // Items given − expired taken back = today's bill. Shown above the money boxes and in the
+  // save check. The first two lines only when something was taken back (else given = bill).
+  const billRows = <>
+    {expiredValue > 0 && <>
+      {givenValue > 0 && <div><span>{t.givenVal}</span><b>{inr(givenValue)}</b></div>}
+      <div><span>{t.expiredVal}</span><b>−{inr(expiredValue)}</b></div>
+    </>}
+    <div className={expiredValue > 0 ? 'ln' : undefined}><span>{t.bill}</span><b>{inr(bill)}</b></div>
+  </>;
+
   function trySave() {
     if (!lines.length) return setErr('needItem');
     // Owner rule: no overpaying. Money received can't be more than the total to collect.
@@ -202,9 +212,10 @@ export default function ShopForm(p: ShopFormProps) {
           </div>
         )}
 
+        {/* The sum so far, before the money is typed in. */}
         <div className="sum">
+          {billRows}
           <Row cls="" parts={balanceParts(p.prevBalance, t.prevBal, t.owedToShop)} />
-          <div><span>{t.bill}</span><b>{inr(bill)}</b></div>
           <Row cls="tot" parts={balanceParts(due, t.due, t.owedToShop)} />
         </div>
 
@@ -229,11 +240,7 @@ export default function ShopForm(p: ShopFormProps) {
         <Confirm ok busy={busy} yes={t.yesSave} no={t.no} onYes={commit} onNo={() => setAsk(null)} text={t.saveQ}>
           {/* The whole sum, line by line, so the salesman can check it before saving. Zero lines are left out. */}
           <div className="sum">
-            {expiredValue > 0 && <>
-              {givenValue > 0 && <div><span>{t.givenVal}</span><b>{inr(givenValue)}</b></div>}
-              <div><span>{t.expiredVal}</span><b>−{inr(expiredValue)}</b></div>
-            </>}
-            <div className={expiredValue > 0 ? 'ln' : undefined}><span>{t.bill}</span><b>{inr(bill)}</b></div>
+            {billRows}
             {p.prevBalance !== 0 && <>
               <Row cls="" parts={balanceParts(p.prevBalance, t.prevBal, t.owedToShop)} />
               <Row cls="ln" parts={balanceParts(due, t.due, t.owedToShop)} />
