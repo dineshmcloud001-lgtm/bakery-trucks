@@ -71,7 +71,7 @@ async function Home({ searchParams }: { searchParams: Promise<Record<string, str
               <span className="ck" aria-hidden="true">✔</span>
               <span>
                 <b>{d.shopName}</b>
-                <small>{inr(d.bill)} · {modeName(d.mode)} {inr(d.received)} · {balanceText(d.newBalance, t.bal, t.owedToShop)}</small>
+                <small>{inr(d.bill)} · {modeName(d.mode)} {inr(d.received)}{d.lateGpay > 0 && <> + GPay {inr(d.lateGpay)}</>} · {balanceText(d.newBalance, t.bal, t.owedToShop)}</small>
               </span>
               <Link className="eb" href={`/s/shop/${d.shopId}`} aria-label={`${t.edit} ${d.shopName}`}>✎ {t.edit}</Link>
             </div>

@@ -16,7 +16,7 @@ const trip: TripRow = {
 const delivery = (id: string, shopId: string, at: string, items: [string, number, number, number][], mode: 'CASH' | 'GPAY', received: number): DeliveryRow => {
   const bill = items.reduce((s, [, g, b, p]) => s + (g - b) * p, 0);
   return {
-    id, trip_id: 't1', shop_id: shopId, delivered_at: at, payment_mode: mode, amount_received: received,
+    id, trip_id: 't1', shop_id: shopId, delivered_at: at, payment_mode: mode, amount_received: received, late_gpay: 0,
     net_bill: bill, prev_balance: 0, new_balance: bill - received,
     delivery_items: items.map(([product_id, given_qty, return_qty, price_snapshot]) => ({ delivery_id: id, product_id, given_qty, return_qty, price_snapshot })),
   };

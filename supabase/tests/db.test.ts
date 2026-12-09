@@ -349,3 +349,92 @@ describe('edit_trip_load (admin corrects the load and opening cash)', () => {
     expect(await errOf(ADMIN, EL, [ids.trip2, 100, Q([ids.bread, 20])])).toMatch('TRIP_LOCKED');
   });
 });
+
+// Trip 3 (Porur): GPay that arrives after the visit, and payments outside a trip.
+describe('late GPay on a shop entry (edit_payment)', () => {
+  const EP = 'select public.edit_payment($1,$2,$3,$4)';
+  const entry = async () => one<{ amount_received: number; late_gpay: number; new_balance: number }>(
+    'select amount_received, late_gpay, new_balance from public.deliveries where id = $1', [ids.d3]);
+  const settlement = async () => one<{ expected_cash: number; difference: number }>(
+    'select expected_cash, difference from public.settlements where trip_id = $1', [ids.trip3]);
+
+  it('setup: trip 3, Velmurugan (old balance 220) gets 10 Bread = 350, pays 100 cash', async () => {
+    const free = async (table: string, used: string[]) => (await one<{ id: string }>(
+      `select id from public.${table} where active and not (id = any($1::uuid[])) order by id limit 1`, [`{${used.join(',')}}`])).id;
+    ids.truck3 = await free('trucks', [ids.truck1, ids.truck2]);
+    ids.driver3 = await free('drivers', [ids.karthiMech, ids.sathish]);
+    ids.salesman3 = await free('salesmen', [ids.sivakumar, ids.raja]);
+    ids.porur = (await one<{ id: string }>(`select id from public.routes where name = 'Porur'`)).id;
+    for (const [k, n] of [['velu', 'Velmurugan Stores'], ['balaji', 'Balaji Provisions']]) {
+      ids[k] = (await one<{ id: string }>('select id from public.shops where name = $1', [n])).id;
+    }
+    const r = await runAs<{ id: string }>(db, ADMIN, CT, [ids.truck3, ids.porur, ids.driver3, ids.salesman3, 500,
+      JSON.stringify([{ product_id: ids.bread, qty: 20 }])]);
+    expect(r.err).toBeUndefined();
+    ids.trip3 = r.rows![0].id;
+    const d = await runAs<{ id: string }>(db, ADMIN, SD, [ids.trip3, ids.velu, 'CASH', 100, L([ids.bread, 10, 0])]);
+    expect(d.err).toBeUndefined();
+    ids.d3 = d.rows![0].id;
+    expect(await bal(ids.velu)).toBe(220 + 350 - 100);
+  });
+
+  it('only admin; no overpaying (received + late GPay ≤ old balance + bill)', async () => {
+    expect(await errOf(S1, EP, [ids.d3, 'CASH', 100, 300])).toMatch('NOT_ALLOWED');
+    expect(await errOf(ADMIN, EP, [ids.d3, 'CASH', 100, 471])).toMatch('OVERPAID');
+    expect(await errOf(ADMIN, EP, [ids.d3, 'CASH', 100, -1])).toMatch('BAD_AMOUNT');
+  });
+
+  it('late GPay lowers the shop balance; items and bill stay', async () => {
+    expect(await errOf(ADMIN, EP, [ids.d3, 'CASH', 100, 300])).toBe('NO ERROR');
+    expect(await entry()).toEqual({ amount_received: 100, late_gpay: 300, new_balance: 170 });
+    expect(await bal(ids.velu)).toBe(170);
+  });
+
+  it('editing the entry keeps the late GPay; cancelling it is blocked', async () => {
+    expect(await errOf(ADMIN, ED, [ids.d3, 'CASH', 100, L([ids.bread, 8, 0])])).toBe('NO ERROR'); // bill 280
+    expect(await entry()).toEqual({ amount_received: 100, late_gpay: 300, new_balance: 220 + 280 - 100 - 300 });
+    expect(await bal(ids.velu)).toBe(100);
+    expect(await errOf(ADMIN, 'select public.cancel_delivery($1)', [ids.d3])).toMatch('HAS_LATE_GPAY');
+  });
+
+  it('after SENT: late GPay leaves the cash tally alone; a cash change moves it', async () => {
+    expect(await errOf(ADMIN, SS, [ids.trip3, '{"500":1,"100":1}', 0, '[]'])).toBe('NO ERROR'); // 600 = 500 + 100
+    expect(await settlement()).toEqual({ expected_cash: 600, difference: 0 });
+    expect(await errOf(ADMIN, EP, [ids.d3, 'CASH', 100, 350])).toBe('NO ERROR');
+    expect(await settlement()).toEqual({ expected_cash: 600, difference: 0 });
+    expect(await errOf(ADMIN, EP, [ids.d3, 'CASH', 150, 350])).toBe('NO ERROR');
+    expect(await settlement()).toEqual({ expected_cash: 650, difference: -50 });
+    expect(await bal(ids.velu)).toBe(0);
+    expect((await one<{ n: number }>(`select count(*)::int n from public.audit_log where action = 'edit_payment'`)).n).toBe(3);
+  });
+
+  it('SETTLED is locked', async () => {
+    expect(await errOf(ADMIN, 'select public.close_trip($1)', [ids.trip3])).toBe('NO ERROR');
+    expect(await errOf(ADMIN, EP, [ids.d3, 'CASH', 150, 0])).toMatch('TRIP_LOCKED');
+  });
+});
+
+describe('shop payments after the trip (record_shop_payment)', () => {
+  const RP = 'select public.record_shop_payment($1,$2,$3,$4) as id';
+
+  it('lowers the balance and keeps a dated record', async () => {
+    expect(await errOf(ADMIN, 'update public.shops set balance = 500 where id = $1', [ids.balaji])).toBe('NO ERROR');
+    const r = await runAs<{ id: string }>(db, ADMIN, RP, [ids.balaji, 'GPAY', 200, ' paid next day ']);
+    expect(r.err).toBeUndefined();
+    expect(await bal(ids.balaji)).toBe(300);
+    const p = await one<{ d: string; prev_balance: number; new_balance: number; note: string; mode: string }>(
+      `select to_char(paid_on,'YYYY-MM-DD') d, prev_balance, new_balance, note, mode from public.shop_payments where id = $1`, [r.rows![0].id]);
+    const istToday = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
+    expect(p).toEqual({ d: istToday, prev_balance: 500, new_balance: 300, note: 'paid next day', mode: 'GPAY' });
+    expect((await one<{ n: number }>(`select count(*)::int n from public.audit_log where action = 'shop_payment'`)).n).toBe(1);
+  });
+
+  it('no overpaying, amount > 0, admin only; salesmen can\'t see payments', async () => {
+    expect(await errOf(ADMIN, RP, [ids.balaji, 'GPAY', 301, null])).toMatch('OVERPAID');
+    expect(await errOf(ADMIN, RP, [ids.balaji, 'CASH', 0, null])).toMatch('BAD_AMOUNT');
+    expect(await errOf(S1, RP, [ids.balaji, 'GPAY', 10, null])).toMatch('NOT_ALLOWED');
+    expect(await count(S1, 'shop_payments')).toBe(0);
+    expect(await errOf(ADMIN, `insert into public.shop_payments (shop_id, mode, amount, prev_balance, new_balance)
+      values ($1,'CASH',1,1,0)`, [ids.balaji])).toMatch(/permission denied/);
+  });
+});

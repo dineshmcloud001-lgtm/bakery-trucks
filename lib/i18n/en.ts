@@ -29,6 +29,7 @@ export const en = {
   bill: "Today's bill",
   due: 'Total to collect',
   recv: 'Money received',
+  lateGpay: 'GPay received later',
   newBal: 'Balance after',
   mode: 'Payment',
   cashMode: 'Cash',
@@ -111,6 +112,7 @@ export const en = {
   // errors from the server (RPC error codes, see lib/rpc-errors.ts)
   err_NOT_ENOUGH_STOCK: 'Not enough stock on the truck for this item.',
   err_OVERPAID: 'Money received is more than the total to collect.',
+  err_HAS_LATE_GPAY: 'This shop has a GPay that came later. Please call admin.',
   err_TRIP_LOCKED: "Today's account is already sent. It can't be changed now.",
   err_SHOP_ALREADY_DONE: 'This shop is already saved. Use ✎ Edit.',
   err_NEED_ITEM: 'Please enter at least one item',

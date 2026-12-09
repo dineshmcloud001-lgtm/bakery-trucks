@@ -37,7 +37,7 @@ export function ShopsSheet({ number, trip, onClose }: { number: string; trip: Tr
           {trip.visited.map((d) => (
             <div className="nvr vis" key={d.deliveryId}>
               <span>✔ <b>{d.shopName}</b>
-                <small>{timeIST(d.time)} · {modeWord(d.mode)} {inr(d.received)} · {balanceText(d.newBalance, TA.bal, TA.owedToShop)}</small>
+                <small>{timeIST(d.time)} · {modeWord(d.mode)} {inr(d.received)}{d.lateGpay > 0 ? ` + GPay ${inr(d.lateGpay)}` : ''} · {balanceText(d.newBalance, TA.bal, TA.owedToShop)}</small>
               </span>
               <b>{inr(d.bill)}</b>
             </div>

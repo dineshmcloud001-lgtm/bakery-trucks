@@ -22,6 +22,7 @@ describe('shop bill and balance', () => {
     expect(newShopBalance(0, 375, 300)).toBe(75);
     expect(newShopBalance(450, 200, 650)).toBe(0);
     expect(newShopBalance(100, -99, 0)).toBe(1);
+    expect(newShopBalance(220, 350, 100, 300)).toBe(170); // 100 cash now + 300 GPay later
   });
 });
 
@@ -75,6 +76,13 @@ describe('end of day cash', () => {
     expect(creditAdded(t)).toBe(30);
   });
   it('expected cash includes opening cash', () => expect(expectedCash(t)).toBe(800));
+  it('GPay later counts as GPay and lowers credit, never touches cash', () => {
+    const late = { ...t, deliveries: t.deliveries.map((d) => (d.shopId === 'a' ? { ...d, lateGpay: 30 } : d)) };
+    expect(gpayCollected(late)).toBe(270);
+    expect(creditAdded(late)).toBe(0);
+    expect(cashCollected(late)).toBe(300);
+    expect(expectedCash(late)).toBe(800);
+  });
   it('counts denominations + coins', () => expect(countedCash({ 500: 1, 200: 1, 50: 1 }, 15)).toBe(765));
   it('tally / short / excess', () => {
     expect(cashResult(cashDifference(700, 100, 800))).toEqual({ kind: 'TALLY' });

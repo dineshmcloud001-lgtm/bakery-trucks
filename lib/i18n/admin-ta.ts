@@ -12,6 +12,13 @@ export const TA = {
   sales: ta.sales, // விற்பனை
   cashIn: ta.cashIn, // வாங்கிய ரொக்கம்
   gpayIn: 'வாங்கிய GPay',
+  gpayLater: 'பின்னர் வந்த GPay',
+  payments: 'பணம் வரவு',
+  oldBal: 'பழைய பாக்கி',
+  totalDue: 'மொத்தம் தர வேண்டியது',
+  balAfter: 'பிறகு பாக்கி',
+  note: 'குறிப்பு',
+  date: 'தேதி',
   opening: ta.opening, // தொடக்க பணம்
   openingForChange: 'தொடக்க பணம் (சில்லறைக்கு) ₹',
   loadValue: 'சரக்கு மதிப்பு',

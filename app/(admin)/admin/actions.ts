@@ -75,6 +75,32 @@ export async function editTripLoad(input: z.input<typeof EditTripLoad>): Promise
   return {};
 }
 
+const EditPayment = z.object({
+  deliveryId: z.uuid(),
+  mode: z.enum(['CASH', 'GPAY']),
+  received: z.number().int().min(0, 'Amounts can’t be negative.'),
+  lateGpay: z.number().int().min(0, 'Amounts can’t be negative.'),
+});
+
+/**
+ * Admin edits a shop entry's payment only (items and bill stay as the salesman entered them),
+ * until the trip is closed. lateGpay = GPay the shop sent after the visit: it lowers the shop
+ * balance and counts in the day's GPay, but never changes expected cash.
+ */
+export async function editPayment(input: z.input<typeof EditPayment>): Promise<ActionResult> {
+  await requireAdmin();
+  const parsed = EditPayment.safeParse(input);
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Please check the form.' };
+  const d = parsed.data;
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('edit_payment', {
+    p_delivery_id: d.deliveryId, p_mode: d.mode, p_received: d.received, p_late_gpay: d.lateGpay,
+  });
+  if (error) return { error: errorText(error) };
+  revalidatePath('/admin', 'layout');
+  return {};
+}
+
 /** "Cash received – close trip": SENT → SETTLED. Locked for everyone after this. */
 export async function closeTrip(tripId: string): Promise<ActionResult> {
   await requireAdmin();

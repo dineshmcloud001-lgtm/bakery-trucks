@@ -49,8 +49,11 @@ async function ShopEntry({ params }: { params: Promise<{ shopId: string }> }) {
     .filter((p) => p.active && !items.some((i) => i.id === p.id))
     .map((p) => ({ id: p.id, ...names(p.id), price: p.price, loaded: false, leftForThis: 0, give: 0, back: 0 }));
 
-  // Old balance before this entry. Editing: take this entry's effect off the shop balance.
-  const prevBalance = existing ? shop.balance - (existing.net_bill - existing.amount_received) : shop.balance;
+  // Old balance before this entry. Editing: take this entry's effect off the shop balance
+  // (its bill, the money received and any GPay that came later; only admin sets that).
+  const prevBalance = existing
+    ? shop.balance - (existing.net_bill - existing.amount_received - existing.late_gpay)
+    : shop.balance;
 
   const props: ShopFormProps = {
     lang, tripId: day.trip.id,
@@ -59,6 +62,7 @@ async function ShopEntry({ params }: { params: Promise<{ shopId: string }> }) {
     prevBalance, items, extra,
     mode: existing?.payment_mode ?? 'CASH',
     received: existing ? existing.amount_received : null,
+    lateGpay: existing?.late_gpay ?? 0,
   };
   return <ShopFormLoader {...props} />;
 }

@@ -25,6 +25,7 @@ export interface ShopFormProps {
   extra: FormItem[];             // other items, for "Take back an item not on the truck"
   mode: calc.PaymentMode;
   received: number | null;
+  lateGpay: number;              // GPay that came after the visit (admin adds it); kept on save
 }
 
 /** What is kept on the phone while typing, so a locked phone or closed app loses nothing. */
@@ -81,7 +82,7 @@ export default function ShopForm(p: ShopFormProps) {
     setDraft((d) => ({ ...d, q: { ...d.q, [id]: { ...(d.q[id] ?? { give: 0, back: 0 }), [k]: v } } }));
   };
 
-  // Business rules from lib/calc.ts: bill = Σ (give − back) × price; balance after = old + bill − received.
+  // Business rules from lib/calc.ts: bill = Σ (give − back) × price; balance after = old + bill − received − GPay later.
   const lines = all
     .map((i) => {
       const q = draft.q[i.id] ?? { give: 0, back: 0 };
@@ -93,13 +94,13 @@ export default function ShopForm(p: ShopFormProps) {
   const bill = calc.shopBill(lines);
   const received = toInt(draft.received);
   const due = p.prevBalance + bill;
-  const balanceAfter = calc.newShopBalance(p.prevBalance, bill, received);
+  const balanceAfter = calc.newShopBalance(p.prevBalance, bill, received, p.lateGpay);
   const modeName = draft.mode === 'GPAY' ? 'GPay' : t.cashMode;
 
   function trySave() {
     if (!lines.length) return setErr('needItem');
     // Owner rule: no overpaying. Money received can't be more than the total to collect.
-    if (received > calc.maxReceivable(p.prevBalance, bill)) return setErr('err_OVERPAID');
+    if (received + p.lateGpay > calc.maxReceivable(p.prevBalance, bill)) return setErr('err_OVERPAID');
     setErr(null);
     setAsk('save');
   }
@@ -186,6 +187,7 @@ export default function ShopForm(p: ShopFormProps) {
         <h3><label htmlFor="recv">{t.recv} ₹</label></h3>
         <input id="recv" className="bigin" inputMode="numeric" placeholder="0" value={draft.received}
           onChange={(e) => { setErr(null); setDraft((d) => ({ ...d, received: e.target.value.replace(/\D/g, '').slice(0, 9) })); }} />
+        {p.lateGpay > 0 && <div className="sum"><div><span>📱 {t.lateGpay}</span><b>{inr(p.lateGpay)}</b></div></div>}
 
         <div className="sum"><Row cls="tot" parts={balanceParts(balanceAfter, t.newBal, t.owedToShop)} /></div>
 

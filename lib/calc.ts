@@ -17,6 +17,8 @@ export interface Delivery {
   shopId: string;
   mode: PaymentMode;
   received: number;
+  /** GPay the shop sent after the visit; only admin adds it, until the trip is closed. */
+  lateGpay?: number;
   bill: number;
   prevBalance: number;
   newBalance: number;
@@ -33,9 +35,12 @@ const sum = <T>(a: readonly T[], f: (x: T) => number) => a.reduce((s, x) => s + 
 /** bill = Σ (give − takeBack) × priceSnapshot. Negative when expired returns exceed today's supply. */
 export const shopBill = (lines: DeliveryLine[]) => sum(lines, l => (l.give - l.back) * l.priceSnapshot);
 
-/** Unpaid amount stays on the shop's running balance; paying more clears old dues. */
-export const newShopBalance = (prevBalance: number, bill: number, received: number) =>
-  prevBalance + bill - received;
+/**
+ * Unpaid amount stays on the shop's running balance; paying more clears old dues.
+ * newBalance = prevBalance + bill − received − lateGpay (GPay that came after the visit).
+ */
+export const newShopBalance = (prevBalance: number, bill: number, received: number, lateGpay = 0) =>
+  prevBalance + bill - received - lateGpay;
 
 /**
  * Most money a shop can pay at this visit = old balance + today's bill (owner decision, 3 Dec):
@@ -68,9 +73,11 @@ export function overGivenItems(trip: Trip, lines: DeliveryLine[]): string[] {
 export const loadValue = (trip: Trip) => sum(trip.load, l => l.qty * l.priceSnapshot);
 export const tripSales = (trip: Trip) => sum(trip.deliveries, d => d.bill);
 export const cashCollected = (trip: Trip) => sum(trip.deliveries.filter(d => d.mode === 'CASH'), d => d.received);
-export const gpayCollected = (trip: Trip) => sum(trip.deliveries.filter(d => d.mode === 'GPAY'), d => d.received);
+/** GPay at the visit + GPay that came later. Late GPay never touches cash or expected cash. */
+export const gpayCollected = (trip: Trip) =>
+  sum(trip.deliveries.filter(d => d.mode === 'GPAY'), d => d.received) + sum(trip.deliveries, d => d.lateGpay ?? 0);
 /** Net change in shop balances from this trip (positive = more credit given). */
-export const creditAdded = (trip: Trip) => sum(trip.deliveries, d => d.bill - d.received);
+export const creditAdded = (trip: Trip) => sum(trip.deliveries, d => d.bill - d.received - (d.lateGpay ?? 0));
 
 /** Cash the salesman should have = opening cash (for change) + cash collected. */
 export const expectedCash = (trip: Trip) => trip.openingCash + cashCollected(trip);
