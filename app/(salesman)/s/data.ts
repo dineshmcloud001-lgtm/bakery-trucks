@@ -3,18 +3,19 @@ import { cache } from 'react';
 import { checkedRead, getLang, requireSalesman } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { todayIST } from '@/lib/dates';
-import { loadTripData, must, TRIP_COLS } from '@/lib/trip-data';
+import { loadTripData, must, myTripFilter, TRIP_COLS } from '@/lib/trip-data';
 import type { TripRow } from '@/lib/types';
 
 /**
- * The logged-in salesman's day: today's trip (India date) and everything on it.
+ * The logged-in salesman's day: their trip and everything on it. That is today's trip (India date),
+ * or an earlier trip not closed yet, which stays until it is sent and closed.
  * RLS already limits a salesman to their own trip for today; this is read once per request.
  */
 export const loadSalesmanDay = cache(async () => {
   const supabase = await createClient();
   // Today's trip is read while the login is checked (one round trip, not two).
   const [me, trip] = await checkedRead(requireSalesman, async () => must(
-    await supabase.from('trips').select(TRIP_COLS).eq('trip_date', todayIST()).maybeSingle(),
+    await supabase.from('trips').select(TRIP_COLS).or(myTripFilter(todayIST())).maybeSingle(),
     'trip',
   ) as TripRow | null);
   const lang = await getLang();

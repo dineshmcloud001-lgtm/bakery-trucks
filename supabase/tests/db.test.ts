@@ -454,3 +454,39 @@ describe('shop payments after the trip (record_shop_payment)', () => {
       values ($1,'CASH',1,1,0)`, [ids.balaji])).toMatch(/permission denied/);
   });
 });
+
+// A trip left open at midnight: it stays with the salesman and blocks a new trip until closed.
+describe('open trip must be closed before a new one', () => {
+  const yesterday = (id: string) => db.query(`update public.trips set trip_date = trip_date - 1 where id = $1`, [id]);
+  const items = () => JSON.stringify([{ product_id: ids.bread, qty: 10 }]);
+  const myTrip = async (uid: string) => (await runAs<{ id: string }>(db, uid, 'select id from public.trips')).rows ?? [];
+
+  it('setup: earlier trips move to the day before yesterday; S1 then has no trip', async () => {
+    await db.exec(`update public.trips set trip_date = trip_date - 2`);
+    expect(await myTrip(S1)).toHaveLength(0);
+  });
+
+  it('a trip not closed by midnight stays with the salesman, who can still work and send it', async () => {
+    const r = await runAs<{ id: string }>(db, ADMIN, CT, [ids.truck1, ids.ashok, ids.karthiMech, ids.sivakumar, 0, items()]);
+    expect(r.err).toBeUndefined();
+    ids.tripOld = r.rows![0].id;
+    await yesterday(ids.tripOld);                                 // midnight passes, still On Road
+    expect((await myTrip(S1)).map((t) => t.id)).toEqual([ids.tripOld]);
+    expect(await errOf(S1, SD, [ids.tripOld, ids.murugan, 0, 0, L([ids.bread, 1, 0])])).toBe('NO ERROR');
+  });
+
+  it('no new trip for that truck or that salesman until it is closed', async () => {
+    expect(await errOf(ADMIN, CT, [ids.truck1, ids.vada, ids.sathish, ids.raja, 0, items()])).toMatch('TRUCK_TRIP_OPEN');
+    expect(await errOf(ADMIN, CT, [ids.truck2, ids.vada, ids.sathish, ids.sivakumar, 0, items()])).toMatch('SALESMAN_TRIP_OPEN');
+    expect(await errOf(S1, SS, [ids.tripOld, '{}', 0, '[]'])).toBe('NO ERROR');   // sent the next morning
+    expect(await errOf(ADMIN, CT, [ids.truck1, ids.vada, ids.sathish, ids.raja, 0, items()])).toMatch('TRUCK_TRIP_OPEN');
+  });
+
+  it('after admin closes it, a new trip starts and the salesman sees the new one', async () => {
+    expect(await errOf(ADMIN, 'select public.close_trip($1)', [ids.tripOld])).toBe('NO ERROR');
+    expect(await myTrip(S1)).toHaveLength(0);                     // old trip closed, nothing today yet
+    const r = await runAs<{ id: string }>(db, ADMIN, CT, [ids.truck1, ids.ashok, ids.karthiMech, ids.sivakumar, 0, items()]);
+    expect(r.err).toBeUndefined();
+    expect((await myTrip(S1)).map((t) => t.id)).toEqual([r.rows![0].id]);
+  });
+});

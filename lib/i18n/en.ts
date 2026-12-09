@@ -7,6 +7,7 @@ export const en = {
   yourPhone: 'Your phone number',
   needPhone: 'Please enter your 10-digit phone number',
   wrongPin: 'Phone number or PIN is wrong. Please try again.',
+  oldTrip: 'Trip of {date} is not finished. Finish and send End of day.',
   noTrip: 'You have no trip today. Please call admin.',
   locked: 'Too many wrong PINs. Please wait 15 minutes, or call admin.',
   adminLogin: 'Admin login',

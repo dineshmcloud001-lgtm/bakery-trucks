@@ -9,7 +9,7 @@ import { createTrip } from './actions';
 import { TA } from '@/lib/i18n/admin-ta';
 import type { TruckCardData } from './Dashboard';
 
-type Opt = { id: string; name: string; busy: boolean };
+type Opt = { id: string; name: string; busy: boolean; why?: string };
 export interface TripOptions {
   routes: (Opt & { shops: number })[];
   drivers: Opt[];
@@ -52,7 +52,7 @@ export function CreateTripSheet({ truck, options, today, onClose, onSaved }: {
       <label htmlFor={id}>{label}</label>
       <select id={id} className="t" value={value} onChange={(e) => { set(e.target.value); setErr(''); }}>
         <option value="">Choose…</option>
-        {list.map((o) => <option key={o.id} value={o.id} disabled={o.busy}>{fmt(o)}{o.busy ? ' – already out today' : ''}</option>)}
+        {list.map((o) => <option key={o.id} value={o.id} disabled={o.busy}>{fmt(o)}{o.busy ? ` – ${o.why ?? 'already out today'}` : ''}</option>)}
       </select>
     </div>
   );

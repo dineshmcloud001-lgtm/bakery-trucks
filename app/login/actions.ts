@@ -6,6 +6,7 @@ import { createAdminClient, pinPepper } from '@/lib/supabase/admin';
 import { afterWrongPin, isLocked, isPin, isWrongLogin, normalisePhone, pinPassword, salesmanEmail } from '@/lib/auth-core';
 import { LANG_COOKIE, parseLang, type TKey } from '@/lib/i18n';
 import { todayIST } from '@/lib/dates';
+import { myTripFilter } from '@/lib/trip-data';
 
 export type SalesmanLoginState = { error: TKey } | null;
 
@@ -46,11 +47,12 @@ export async function salesmanLogin(_prev: SalesmanLoginState, form: FormData): 
   }
   if (attempt) await admin.from('login_attempts').delete().eq('phone', phone);
 
-  // RLS shows a salesman their own row only while active, and only today's own trip.
+  // RLS shows a salesman their own row only while active, and only their own trip
+  // (today's, or an earlier one not closed yet).
   // The filters say the same thing explicitly, so a wider policy can't break login.
   const [{ data: me }, { data: trip }] = await Promise.all([
     supabase.from('salesmen').select('id').eq('user_id', auth.user.id).maybeSingle(),
-    supabase.from('trips').select('id').eq('trip_date', todayIST()).maybeSingle(),
+    supabase.from('trips').select('id').or(myTripFilter(todayIST())).maybeSingle(),
   ]);
   if (!me || !trip) {
     await supabase.auth.signOut();

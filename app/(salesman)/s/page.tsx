@@ -1,8 +1,8 @@
 import Link from 'next/link';
 import { Suspense } from 'react';
-import { dict, type Dict, type Lang } from '@/lib/i18n';
+import { dict, fill, type Dict, type Lang } from '@/lib/i18n';
 import { balanceText, inr, paidText } from '@/lib/format';
-import { niceDate } from '@/lib/dates';
+import { niceDate, todayIST } from '@/lib/dates';
 import type { TripView } from '@/lib/trip-view';
 import { loadSalesmanDay } from './data';
 import { Flash, SHeader } from './SHeader';
@@ -35,6 +35,8 @@ async function Home({ searchParams }: { searchParams: Promise<Record<string, str
     <div className="S">
       <SHeader lang={day.lang} title={`🚚 ${day.truckNumber}`} sub={t.trip} />
       <div className="sb">
+        {/* Not sent before midnight: the trip stays until it is sent (owner rule, 9 Dec). */}
+        {v.date !== todayIST() && <div className="nvbox"><b>📅 {fill(t.oldTrip, { date: niceDate(v.date) })}</b></div>}
         <div className="info">
           <span>{t.salesman}</span><b>{v.salesmanName}</b>
           <span>{t.driver}</span><b>{v.driverName}</b>

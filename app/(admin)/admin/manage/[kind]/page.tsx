@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { checkedRead, requireAdmin } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
-import { todayIST } from '@/lib/dates';
+import { niceDate, todayIST } from '@/lib/dates';
 import { balanceText, fmtPhone, inr } from '@/lib/format';
 import type { DriverRow, ProductRow, RouteRow, SalesmanRow, ShopRow, TruckRow } from '@/lib/types';
 import { BackArrow } from '@/components/ui/Icons';
@@ -68,12 +68,19 @@ async function loadRows(kind: Kind): Promise<{
     case 'trucks': {
       const [{ data }, { data: trips }] = await Promise.all([
         supabase.from('trucks').select('id, number, active').order('number'),
-        supabase.from('trips').select('truck_id, status').eq('trip_date', todayIST()),
+        // Today's trips, plus earlier trips not closed yet (they stay until admin closes them).
+        supabase.from('trips').select('truck_id, status, trip_date').or(`trip_date.eq.${todayIST()},status.neq.SETTLED`),
       ]);
-      const today = new Map((trips ?? []).map((t) => [t.truck_id as string, t.status as keyof typeof STATUS_WORD]));
+      const today = todayIST();
+      const tripOf = (truckId: string) => {
+        const mine = (trips ?? []).filter((x) => x.truck_id === truckId);
+        return mine.find((x) => x.trip_date === today) ?? mine[0];
+      };
       return { ...none, rows: ((data ?? []) as TruckRow[]).map((t) => {
-        const st = today.get(t.id);
-        return { id: t.id, active: t.active, main: t.number, sub: `Today: ${st ? STATUS_WORD[st] : 'No trip'}`, values: { number: t.number } };
+        const tr = tripOf(t.id);
+        const st = tr ? STATUS_WORD[tr.status as keyof typeof STATUS_WORD] : 'No trip';
+        const sub = tr && tr.trip_date !== today ? `Not closed: ${st} (${niceDate(tr.trip_date)})` : `Today: ${st}`;
+        return { id: t.id, active: t.active, main: t.number, sub, values: { number: t.number } };
       }) };
     }
     case 'routes': {

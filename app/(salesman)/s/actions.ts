@@ -5,6 +5,7 @@ import { checkedRead, requireSalesman } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { rpcCode } from '@/lib/rpc-errors';
 import { todayIST } from '@/lib/dates';
+import { myTripFilter } from '@/lib/trip-data';
 import { en, type TKey } from '@/lib/i18n/en';
 
 /** Errors come back as message keys; the screen shows them in the salesman's language. */
@@ -22,7 +23,7 @@ const done = () => revalidatePath('/s', 'layout');
  * Read alongside the login check (checkedRead); the RPC write still waits for both.
  */
 async function myTripId(supabase: Awaited<ReturnType<typeof createClient>>) {
-  const { data } = await supabase.from('trips').select('id').eq('trip_date', todayIST()).maybeSingle();
+  const { data } = await supabase.from('trips').select('id').or(myTripFilter(todayIST())).maybeSingle();
   return (data?.id as string | undefined) ?? null;
 }
 

@@ -52,7 +52,7 @@ export function Dashboard({ today, cards, options }: DashboardProps) {
 
       {cards.length === 0 && <div className="empty">No active trucks. Add trucks in ⚙️ Manage → Trucks.</div>}
       <div className="grid">
-        {cards.map((c, i) => <TruckCard key={c.truckId} c={c} color={i % 5} onOpen={(kind) => setOpen({ kind, truckId: c.truckId })} />)}
+        {cards.map((c, i) => <TruckCard key={c.truckId} c={c} today={today} color={i % 5} onOpen={(kind) => setOpen({ kind, truckId: c.truckId })} />)}
       </div>
 
       {open?.kind === 'trip' && card && (
@@ -84,7 +84,9 @@ export function Dashboard({ today, cards, options }: DashboardProps) {
   );
 }
 
-function TruckCard({ c, color, onOpen }: { c: TruckCardData; color: number; onOpen: (k: 'trip' | 'report' | 'shops') => void }) {
+function TruckCard({ c, today, color, onOpen }: {
+  c: TruckCardData; today: string; color: number; onOpen: (k: 'trip' | 'report' | 'shops') => void;
+}) {
   const tr = c.trip;
   const st = STATUS[tr ? tr.status : 'NONE'];
   const { done, total } = tr?.progress ?? { done: 0, total: 0 };
@@ -114,6 +116,11 @@ function TruckCard({ c, color, onOpen }: { c: TruckCardData; color: number; onOp
               ? <small className="nv">{TA.notVisited}: {notVisited} · tap to see</small>
               : <small className="nv ok">{TA.allVisited} · tap to see</small>}
           </button>
+          {/* An earlier trip still open: it must be closed before this truck gets a new trip. */}
+          {tr.date !== today && (
+            <div className="note old">📅 Trip of {niceDate(tr.date)} is not closed. Close it before a new trip.
+              {tr.status === 'ON_ROUTE' && <> Salesman must send End of day.</>}</div>
+          )}
           {tr.status === 'SENT' && <div className="note">Salesman sent the day. Check the cash, then close the trip.</div>}
         </>
       )}

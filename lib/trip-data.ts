@@ -3,6 +3,13 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { DeliveryRow, ProductRow, SettlementRow, TripLoadRow, TripRow } from './types';
 import { buildTripView, type ShopLite, type TripView } from './trip-view';
 
+/**
+ * PostgREST filter for "a salesman's trip": today's trip, or an earlier one not closed yet
+ * (owner rule, 9 Dec: an open trip stays with the salesman until it is sent and closed).
+ * RLS (private.my_trip_id) returns only the salesman's own one; this says the same explicitly.
+ */
+export const myTripFilter = (today: string) => `trip_date.eq.${today},status.neq.SETTLED`;
+
 export const TRIP_COLS = 'id, trip_date, truck_id, route_id, driver_id, salesman_id, opening_cash, status, created_at, sent_at, settled_at';
 export const SHOP_COLS = 'id, name, area, phone, balance, route_id, active, is_new';
 const DELIVERY_COLS = 'id, trip_id, shop_id, delivered_at, cash_received, gpay_received, late_gpay, net_bill, prev_balance, new_balance, '

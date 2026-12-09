@@ -7,7 +7,7 @@ export const RPC_CODES = [
   'NEGATIVE_QTY', 'NEED_ITEM', 'NOT_ENOUGH_STOCK', 'LOAD_BELOW_GIVEN', 'HAS_LATE_GPAY', 'ITEM_NOT_FOUND', 'ITEM_INACTIVE', 'OVERPAID',
   'SHOP_NOT_FOUND', 'SHOP_NOT_ON_ROUTE', 'SHOP_ALREADY_DONE', 'ENTRY_NOT_FOUND',
   'TRUCK_INACTIVE', 'ROUTE_INACTIVE', 'DRIVER_INACTIVE', 'SALESMAN_INACTIVE',
-  'TRUCK_HAS_TRIP', 'ROUTE_HAS_TRIP', 'SALESMAN_HAS_TRIP', 'DRIVER_HAS_TRIP',
+  'TRUCK_HAS_TRIP', 'ROUTE_HAS_TRIP', 'SALESMAN_HAS_TRIP', 'DRIVER_HAS_TRIP', 'TRUCK_TRIP_OPEN', 'SALESMAN_TRIP_OPEN',
   'BAD_DENOMINATIONS', 'NEED_EXPENSE_TAG', 'NEED_SHOP_NAME', 'NEED_AREA', 'NEED_NAME', 'ROUTE_NOT_FOUND',
 ] as const;
 export type RpcCode = (typeof RPC_CODES)[number];
@@ -42,6 +42,8 @@ export const ADMIN_MESSAGES: Partial<Record<RpcCode | 'GENERIC', string>> = {
   ROUTE_HAS_TRIP: 'Another truck is already on this route today.',
   SALESMAN_HAS_TRIP: 'This salesman already has a trip today.',
   DRIVER_HAS_TRIP: 'This driver already has a trip today.',
+  TRUCK_TRIP_OPEN: 'This truck’s last trip is not closed yet. Close it first.',
+  SALESMAN_TRIP_OPEN: 'This salesman’s last trip is not closed yet. Close it first.',
   BAD_AMOUNT: 'Amounts can’t be negative.',
   NOT_ENOUGH_STOCK: 'Not enough stock on the truck.',
   LOAD_BELOW_GIVEN: 'Can’t load less than already given at shops. Fix the shop entry first.',
