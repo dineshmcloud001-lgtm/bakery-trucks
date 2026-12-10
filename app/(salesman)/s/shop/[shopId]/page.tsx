@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
 import { itemName, itemOther } from '@/lib/i18n';
+import { upiFromEnv } from '@/lib/upi';
 import { loadSalesmanDay } from '../../data';
 import { ShopFormLoader } from './ShopFormLoader';
 import type { FormItem, ShopFormProps } from './ShopForm';
@@ -63,6 +64,7 @@ async function ShopEntry({ params }: { params: Promise<{ shopId: string }> }) {
     cash: existing ? existing.cash_received : null,
     gpay: existing ? existing.gpay_received : null,
     lateGpay: existing?.late_gpay ?? 0,
+    upi: upiFromEnv(),
   };
   return <ShopFormLoader {...props} />;
 }

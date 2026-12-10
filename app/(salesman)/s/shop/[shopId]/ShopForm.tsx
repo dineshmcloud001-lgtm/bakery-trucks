@@ -6,6 +6,8 @@ import { dict, fill, type Lang, type TKey } from '@/lib/i18n';
 import { balanceParts, inr, toInt } from '@/lib/format';
 import { Stepper } from '@/components/ui/Stepper';
 import { Confirm } from '@/components/ui/Sheet';
+import { UpiQr } from '@/components/ui/UpiQr';
+import { upiPayLink, type Upi } from '@/lib/upi';
 import { SHeader } from '../../SHeader';
 import { cancelDelivery, editDelivery, saveDelivery, type SResult } from '../../actions';
 
@@ -26,6 +28,7 @@ export interface ShopFormProps {
   cash: number | null;           // null = new entry (empty boxes)
   gpay: number | null;
   lateGpay: number;              // GPay that came after the visit (admin adds it); kept on save
+  upi: Upi | null;               // where shops pay by UPI; null = no QR (UPI_ID not set)
 }
 
 /** What is kept on the phone while typing, so a locked phone or closed app loses nothing. */
@@ -227,6 +230,15 @@ export default function ShopForm(p: ShopFormProps) {
         <label className="pl" htmlFor="gpay">📱 GPay ₹</label>
         <input id="gpay" className="bigin" inputMode="numeric" placeholder="0" value={draft.gpay}
           onChange={(e) => { setErr(null); setDraft((d) => ({ ...d, gpay: e.target.value.replace(/\D/g, '').slice(0, 9) })); }} />
+        {/* Once a GPay amount is typed, show a UPI QR with that amount for the shop to scan. */}
+        {p.upi && gpay > 0 && (
+          <div className="upi">
+            <p>{t.scanQr}</p>
+            <UpiQr value={upiPayLink(p.upi, gpay, p.shop.name)} label={`UPI QR ${inr(gpay)}`} />
+            <b>{inr(gpay)}</b>
+            <small>{p.upi.name !== p.upi.id && <>{p.upi.name}<br /></>}{p.upi.id}</small>
+          </div>
+        )}
         {p.lateGpay > 0 && <div className="sum"><div><span>📱 {t.lateGpay}</span><b>{inr(p.lateGpay)}</b></div></div>}
 
         <div className="sum"><Row cls="tot" parts={balanceParts(balanceAfter, t.newBal, t.owedToShop)} /></div>

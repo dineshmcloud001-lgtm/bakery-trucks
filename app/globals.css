@@ -257,6 +257,11 @@ tfoot td { font-weight: 700; border-top: 2px solid var(--line); border-bottom: 0
 .sdlg { max-height: calc(100dvh - 32px); overflow-y: auto }
 /* Save-shop check table inside the confirm dialog */
 .sdlg .sum { text-align: left; font-size: 18px; margin: 0 0 14px }
+.upi { background: #fff; color: #111; border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin: 12px 0; text-align: center }
+.upi p { font-size: 18px; font-weight: 700; margin: 0 }
+.upi svg { display: block; width: min(280px, 100%); height: auto; margin: 10px auto 6px }
+.upi b { display: block; font-size: 28px }
+.upi small { display: block; font-size: 18px; color: #444; overflow-wrap: anywhere }
 .sum .ln { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 6px; font-weight: 700 }
 .sdlg .btns { display: grid; gap: 10px }
 .S .toast { bottom: 96px }

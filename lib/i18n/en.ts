@@ -31,6 +31,7 @@ export const en = {
   due: 'Total to collect',
   recv: 'Money received',
   lateGpay: 'GPay received later',
+  scanQr: 'Ask the shop to scan this QR and pay. Save after you see “paid ✔” on their phone.',
   newBal: 'Balance after',
   mode: 'Payment',
   cashMode: 'Cash',
