@@ -505,3 +505,28 @@ describe('open trip must be closed before a new one', () => {
     expect((await myTrip(S1)).map((t) => t.id)).toEqual([r.rows![0].id]);
   });
 });
+
+describe('UPI details for the GPay QR (app_settings)', () => {
+  const upi = async () => one<{ upi_id: string | null; upi_name: string }>('select upi_id, upi_name from public.app_settings');
+  const SET = 'update public.app_settings set upi_id = $1, upi_name = $2';
+
+  it('starts as one empty row (no QR)', async () => {
+    expect(await upi()).toEqual({ upi_id: null, upi_name: '' });
+  });
+  it('admin sets it; only a real UPI ID is accepted; the change is audit-logged', async () => {
+    expect(await errOf(ADMIN, SET, ['9445529655', 'X'])).toMatch(/check constraint/);
+    expect(await errOf(ADMIN, SET, ['9445529655@okaxis', 'Sri Bakery'])).toBe('NO ERROR');
+    expect(await upi()).toEqual({ upi_id: '9445529655@okaxis', upi_name: 'Sri Bakery' });
+    const log = await one<{ user_id: string; after: unknown }>(
+      `select user_id, after from public.audit_log where action = 'edit_upi' order by id desc limit 1`);
+    expect(log).toEqual({ user_id: ADMIN, after: { upi_id: '9445529655@okaxis', upi_name: 'Sri Bakery' } });
+  });
+  it('salesman reads it but cannot change it; nobody adds or deletes the row; anon sees nothing', async () => {
+    expect((await runAs<{ upi_id: string }>(db, S1, 'select upi_id from public.app_settings')).rows).toEqual([{ upi_id: '9445529655@okaxis' }]);
+    await runAs(db, S1, SET, ['hacker@ybl', 'X']);                   // RLS: 0 rows
+    expect((await upi()).upi_id).toBe('9445529655@okaxis');
+    expect(await errOf(ADMIN, 'insert into public.app_settings (id) values (true)')).toMatch(/permission denied/);
+    expect(await errOf(ADMIN, 'delete from public.app_settings')).toMatch(/permission denied/);
+    expect(await count(null, 'app_settings')).toMatch(/permission denied/);
+  });
+});

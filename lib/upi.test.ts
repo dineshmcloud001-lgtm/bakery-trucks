@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isUpiId, upiFromEnv, upiPayLink } from './upi';
+import { isUpiId, upiFromRow, upiPayLink } from './upi';
 
 const upi = { id: '9445529655@ybl', name: 'Sri Bakery' };
 
@@ -28,10 +28,10 @@ describe('UPI settings', () => {
     expect(isUpiId('9445529655')).toBe(false);
     expect(isUpiId('a b@ybl')).toBe(false);
   });
-  it('reads UPI_ID / UPI_NAME, and is off when UPI_ID is missing or wrong', () => {
-    expect(upiFromEnv({ UPI_ID: ' 9445529655@ybl ', UPI_NAME: 'Sri Bakery' })).toEqual(upi);
-    expect(upiFromEnv({ UPI_ID: '9445529655@ybl' })).toEqual({ id: '9445529655@ybl', name: '9445529655@ybl' });
-    expect(upiFromEnv({})).toBeNull();
-    expect(upiFromEnv({ UPI_ID: '9445529655' })).toBeNull();
+  it('reads the app_settings row, and is off when no UPI ID is set', () => {
+    expect(upiFromRow({ upi_id: ' 9445529655@ybl ', upi_name: 'Sri Bakery' })).toEqual(upi);
+    expect(upiFromRow({ upi_id: '9445529655@ybl', upi_name: ' ' })).toEqual({ id: '9445529655@ybl', name: '9445529655@ybl' });
+    expect(upiFromRow({ upi_id: null, upi_name: 'Sri Bakery' })).toBeNull();
+    expect(upiFromRow(null)).toBeNull();
   });
 });

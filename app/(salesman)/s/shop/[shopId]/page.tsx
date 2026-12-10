@@ -1,7 +1,8 @@
 import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
 import { itemName, itemOther } from '@/lib/i18n';
-import { upiFromEnv } from '@/lib/upi';
+import { createClient } from '@/lib/supabase/server';
+import { upiFromRow } from '@/lib/upi';
 import { loadSalesmanDay } from '../../data';
 import { ShopFormLoader } from './ShopFormLoader';
 import type { FormItem, ShopFormProps } from './ShopForm';
@@ -18,7 +19,12 @@ export default function ShopPage({ params }: PageProps<'/s/shop/[shopId]'>) {
 
 async function ShopEntry({ params }: { params: Promise<{ shopId: string }> }) {
   const { shopId } = await params;
-  const day = await loadSalesmanDay();
+  const supabase = await createClient();
+  const [day, { data: settings }] = await Promise.all([
+    loadSalesmanDay(),
+    // Where shops pay by UPI (admin sets it; RLS: every logged-in user may read it).
+    supabase.from('app_settings').select('upi_id, upi_name').maybeSingle(),
+  ]);
   if (!day.trip || day.view.status !== 'ON_ROUTE') redirect('/s');
   const shop = day.shops.find((s) => s.id === shopId);
   if (!shop) redirect('/s');
@@ -64,7 +70,7 @@ async function ShopEntry({ params }: { params: Promise<{ shopId: string }> }) {
     cash: existing ? existing.cash_received : null,
     gpay: existing ? existing.gpay_received : null,
     lateGpay: existing?.late_gpay ?? 0,
-    upi: upiFromEnv(),
+    upi: upiFromRow(settings),
   };
   return <ShopFormLoader {...props} />;
 }

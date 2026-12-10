@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient, pinPepper } from '@/lib/supabase/admin';
 import { isPin, normalisePhone } from '@/lib/auth-core';
 import { upsertSalesmanLogin } from '@/lib/salesman-login';
+import { isUpiId } from '@/lib/upi';
 import { KINDS, isKind, type Kind } from './kinds';
 import { ADMIN_MESSAGES, rpcCode } from '@/lib/rpc-errors';
 import type { ShopPaymentRow } from '@/lib/types';
@@ -213,4 +214,25 @@ export async function recordShopPayment(input: z.input<typeof ShopPayment>): Pro
   const { data } = await supabase.from('shops').select('balance').eq('id', d.shopId).maybeSingle();
   done();
   return { newBalance: data?.balance };
+}
+
+
+/* ---------------- UPI for the GPay QR (one settings row) ---------------- */
+
+const Upi = z.object({
+  upi_id: text.refine((v) => !v || isUpiId(v), 'Enter the full UPI ID, e.g. 9445529655@okaxis. A phone number alone is not a UPI ID.')
+    .transform((v) => v || null),   // empty = no QR
+  upi_name: text.max(50, 'Name: at most 50 letters.'),
+});
+
+/** Where shops pay by UPI. The database writes the audit log (trigger on app_settings). */
+export async function saveUpi(values: { upi_id: string; upi_name: string }): Promise<SaveResult> {
+  await requireAdmin();
+  const parsed = Upi.safeParse(values);
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Please check the fields.' };
+  const supabase = await createClient();
+  const { error } = await supabase.from('app_settings').update(parsed.data).eq('id', true);
+  if (error) return { error: 'Could not save. Please try again.' };
+  done();
+  return {};
 }
