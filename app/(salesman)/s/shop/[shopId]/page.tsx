@@ -69,6 +69,7 @@ async function ShopEntry({ params }: { params: Promise<{ shopId: string }> }) {
     prevBalance, items, extra,
     cash: existing ? existing.cash_received : null,
     gpay: existing ? existing.gpay_received : null,
+    gpayTxn: existing?.gpay_txn_id ?? null,
     lateGpay: existing?.late_gpay ?? 0,
     upi: upiFromRow(settings),
   };

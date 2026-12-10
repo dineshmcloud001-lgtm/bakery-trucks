@@ -131,7 +131,7 @@ export function ReportSheet({ number, trip, today, onClose, onClosed, onEditLoad
                   {/* Expired taken back is shown under the bill, so a small or negative bill makes sense. */}
                   <td className="n">{inr(d.bill)}{d.expired > 0 && <small className="lg ex">{TA.back} <span>−{inr(d.expired)}</span></small>}</td>
                   <td className="n">{inr(d.cash)}</td>
-                  <td className="n">{inr(d.gpay + d.lateGpay)}{d.lateGpay > 0 && <small className="lg">{TA.gpayLater} <span>{inr(d.lateGpay)}</span></small>}</td>
+                  <td className="n">{inr(d.gpay + d.lateGpay)}{d.gpayTxn && <small className="lg tx">UPI <span>{d.gpayTxn}</span></small>}{d.lateGpay > 0 && <small className="lg">{TA.gpayLater} <span>{inr(d.lateGpay)}</span></small>}</td>
                   <td className="n">{inr(d.newBalance)}</td>
                   {/* Payment can be corrected until the trip is closed (e.g. GPay that came later). */}
                   {canEdit && <td><button className="btn ghost sm" onClick={() => onEditPayment(d.deliveryId)} aria-label={`Edit payment ${d.shopName}`}>✎</button></td>}

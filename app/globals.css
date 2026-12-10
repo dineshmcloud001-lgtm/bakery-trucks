@@ -147,6 +147,7 @@ a { color: inherit }
 td small.lg { display: block; color: #2e7d32; font-size: 13px; line-height: 1.25; white-space: normal }
 td small.lg span { white-space: nowrap }
 td small.lg.ex { color: var(--rd) }
+td small.lg.tx { color: var(--mut); font-variant-numeric: tabular-nums }
 .df { padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); display: flex; gap: 10px; justify-content: flex-end; align-items: center; flex-wrap: wrap }
 .df .lv { width: 100%; font-size: 17px; display: flex; justify-content: space-between } .df .lv b { font-size: 22px }
 .df .btn { flex: 1 } .df .err { width: 100%; margin: 0 }
@@ -257,6 +258,8 @@ tfoot td { font-weight: 700; border-top: 2px solid var(--line); border-bottom: 0
 .sdlg { max-height: calc(100dvh - 32px); overflow-y: auto }
 /* Save-shop check table inside the confirm dialog */
 .sdlg .sum { text-align: left; font-size: 18px; margin: 0 0 14px }
+.bigin.txn { letter-spacing: 2px; font-variant-numeric: tabular-nums }
+.S .hint { font-size: 18px; color: var(--mut); margin: 4px 0 0 }
 .upi { background: #fff; color: #111; border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin: 12px 0; text-align: center }
 .upi p { font-size: 18px; font-weight: 700; margin: 0 }
 .upi svg { display: block; width: min(280px, 100%); height: auto; margin: 10px auto 6px }

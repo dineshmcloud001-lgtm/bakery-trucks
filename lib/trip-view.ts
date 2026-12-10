@@ -19,6 +19,7 @@ export interface ItemLine {
 export interface VisitedShop {
   deliveryId: string; shopId: string; shopName: string; area: string; time: string;
   cash: number; gpay: number; lateGpay: number; bill: number; prevBalance: number; newBalance: number;
+  gpayTxn: string | null;         // 12-digit UPI transaction ID of the GPay at the shop
   expired: number;               // value of expired items taken back (bill = given − this)
 }
 
@@ -85,6 +86,7 @@ export function buildTripView(input: {
     .map((d) => ({
       deliveryId: d.id, shopId: d.shop_id, shopName: shop.get(d.shop_id)?.name ?? '?', area: shop.get(d.shop_id)?.area ?? '',
       time: d.delivered_at, cash: d.cash_received, gpay: d.gpay_received, lateGpay: d.late_gpay ?? 0, bill: d.net_bill,
+      gpayTxn: d.gpay_txn_id ?? null,
       prevBalance: d.prev_balance, newBalance: d.new_balance,
       expired: calc.expiredValue(d.delivery_items.map((i) => ({ itemId: i.product_id, give: i.given_qty, back: i.return_qty, priceSnapshot: i.price_snapshot }))),
     }));

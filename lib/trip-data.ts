@@ -12,7 +12,7 @@ export const myTripFilter = (today: string) => `trip_date.eq.${today},status.neq
 
 export const TRIP_COLS = 'id, trip_date, truck_id, route_id, driver_id, salesman_id, opening_cash, status, created_at, sent_at, settled_at';
 export const SHOP_COLS = 'id, name, area, phone, balance, route_id, active, is_new';
-const DELIVERY_COLS = 'id, trip_id, shop_id, delivered_at, cash_received, gpay_received, late_gpay, net_bill, prev_balance, new_balance, '
+const DELIVERY_COLS = 'id, trip_id, shop_id, delivered_at, cash_received, gpay_received, gpay_txn_id, late_gpay, net_bill, prev_balance, new_balance, '
   + 'delivery_items(delivery_id, product_id, given_qty, return_qty, price_snapshot)';
 const SETTLEMENT_COLS = 'id, trip_id, denominations, coins, counted_cash, expected_cash, expenses_total, difference, submitted_at, '
   + 'settlement_expenses(amount, note, expense_reasons(name_en, name_ta))';

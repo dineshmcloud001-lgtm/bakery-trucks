@@ -8,6 +8,7 @@ export const RPC_CODES = [
   'SHOP_NOT_FOUND', 'SHOP_NOT_ON_ROUTE', 'SHOP_ALREADY_DONE', 'ENTRY_NOT_FOUND',
   'TRUCK_INACTIVE', 'ROUTE_INACTIVE', 'DRIVER_INACTIVE', 'SALESMAN_INACTIVE',
   'TRUCK_HAS_TRIP', 'ROUTE_HAS_TRIP', 'SALESMAN_HAS_TRIP', 'DRIVER_HAS_TRIP', 'TRUCK_TRIP_OPEN', 'SALESMAN_TRIP_OPEN',
+  'NEED_TXN', 'BAD_TXN', 'TXN_USED',
   'BAD_DENOMINATIONS', 'NEED_EXPENSE_TAG', 'NEED_SHOP_NAME', 'NEED_AREA', 'NEED_NAME', 'ROUTE_NOT_FOUND',
 ] as const;
 export type RpcCode = (typeof RPC_CODES)[number];
@@ -19,6 +20,7 @@ const CONSTRAINTS: Record<string, RpcCode> = {
   trips_salesman_id_trip_date_key: 'SALESMAN_HAS_TRIP',
   trips_driver_id_trip_date_key: 'DRIVER_HAS_TRIP',
   deliveries_trip_id_shop_id_key: 'SHOP_ALREADY_DONE',
+  deliveries_gpay_txn_uniq: 'TXN_USED',
 };
 
 export function rpcCode(error: { message?: string } | null | undefined): RpcCode | 'GENERIC' {
@@ -49,6 +51,9 @@ export const ADMIN_MESSAGES: Partial<Record<RpcCode | 'GENERIC', string>> = {
   LOAD_BELOW_GIVEN: 'Can’t load less than already given at shops. Fix the shop entry first.',
   OVERPAID: 'Money received is more than the total due.',
   HAS_LATE_GPAY: 'This shop entry has a GPay-later amount. Remove it first.',
+  NEED_TXN: 'Enter the UPI transaction ID for the GPay.',
+  BAD_TXN: 'UPI transaction ID must be 12 digits.',
+  TXN_USED: 'This UPI transaction ID was already entered for another shop.',
   NEED_NAME: 'Name is required.',
   GENERIC: 'Something went wrong. Please try again.',
 };

@@ -37,6 +37,8 @@ const Lines = z.array(z.object({
 const Entry = z.object({
   cash: z.number().int().min(0),
   gpay: z.number().int().min(0),
+  // 12-digit UPI transaction ID, needed when gpay > 0 (owner decision, 10 Dec). The database checks it.
+  gpayTxn: z.string().max(40).default(''),
   lines: Lines,
 });
 
@@ -55,7 +57,7 @@ export async function saveDelivery(shopId: string, input: z.input<typeof Entry>)
   if (!tripId) return { error: 'noTrip' };
   const { data, error } = await supabase.rpc('save_delivery', {
     p_trip_id: tripId, p_shop_id: shopId, p_cash: parsed.data.cash,
-    p_gpay: parsed.data.gpay, p_lines: toRpcLines(parsed.data.lines),
+    p_gpay: parsed.data.gpay, p_lines: toRpcLines(parsed.data.lines), p_gpay_txn: parsed.data.gpayTxn || null,
   });
   if (error) return { error: errorKey(error) };
   done();
@@ -70,7 +72,7 @@ export async function editDelivery(deliveryId: string, input: z.input<typeof Ent
   const supabase = await createClient();
   const { error } = await supabase.rpc('edit_delivery', {
     p_delivery_id: deliveryId, p_cash: parsed.data.cash,
-    p_gpay: parsed.data.gpay, p_lines: toRpcLines(parsed.data.lines),
+    p_gpay: parsed.data.gpay, p_lines: toRpcLines(parsed.data.lines), p_gpay_txn: parsed.data.gpayTxn || null,
   });
   if (error) return { error: errorKey(error) };
   done();

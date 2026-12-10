@@ -25,6 +25,9 @@ const L = (...lines: [string, number, number][]) =>
 const CT = 'select public.create_trip($1,$2,$3,$4,$5,$6::jsonb) as id';
 const SD = 'select public.save_delivery($1,$2,$3,$4,$5::jsonb) as id';
 const ED = 'select public.edit_delivery($1,$2,$3,$4::jsonb)';
+// With the UPI transaction ID (needed when GPay > 0).
+const SDT = 'select public.save_delivery($1,$2,$3,$4,$5::jsonb,$6) as id';
+const EDT = 'select public.edit_delivery($1,$2,$3,$4::jsonb,$5)';
 const SS = 'select public.send_settlement($1,$2::jsonb,$3,$4::jsonb) as diff';
 
 beforeAll(async () => {
@@ -118,9 +121,20 @@ describe('save_delivery', () => {
     expect(r.err).toBeUndefined();
     ids.d1 = r.rows![0].id;
     expect(await bal(ids.murugan)).toBe(0);
-    const r2 = await runAs<{ id: string }>(db, S1, SD, [ids.trip1, ids.lakshmi, 0, 500, L([ids.bread, 6, 0])]);
+    const r2 = await runAs<{ id: string }>(db, S1, SDT, [ids.trip1, ids.lakshmi, 0, 500, L([ids.bread, 6, 0]), '123456789012']);
     ids.d2 = r2.rows![0].id;
     expect(await bal(ids.lakshmi)).toBe(450 + 198 - 500);
+  });
+  it('GPay > 0 needs a 12-digit UPI transaction ID, used only once', async () => {
+    const g = (txn: string | null) => errOf(S1, SDT, [ids.trip1, ids.ganesh, 0, 1, L([ids.bread, 1, 0]), txn]);
+    expect(await g(null)).toMatch('NEED_TXN');
+    expect(await g('  ')).toMatch('NEED_TXN');
+    expect(await g('12345678901')).toMatch('BAD_TXN');        // 11 digits
+    expect(await g('T23121012345')).toMatch('BAD_TXN');       // app's own ID, not the UPI ref
+    expect(await g('123456789012')).toMatch('TXN_USED');      // already used at Sri Lakshmi Bakery
+    expect((await one<{ t: string }>('select gpay_txn_id t from public.deliveries where id = $1', [ids.d2])).t).toBe('123456789012');
+    // Cash only: no ID needed, and none is kept even if one is sent.
+    expect((await one<{ t: string | null }>('select gpay_txn_id t from public.deliveries where id = $1', [ids.d1])).t).toBeNull();
   });
   it('stock: cannot give more than is left; items not loaded can only be taken back', async () => {
     expect(await errOf(S1, SD, [ids.trip1, ids.ganesh, 0, 0, L([ids.bread, 27, 0])])).toMatch('NOT_ENOUGH_STOCK'); // 26 left
@@ -396,14 +410,23 @@ describe('late GPay on a shop entry (edit_payment)', () => {
   it('split at the shop: cash + GPay together, no overpaying, cash tally counts only cash', async () => {
     // Balaji: old balance 0, 2 Bread = 70.
     expect(await errOf(ADMIN, SD, [ids.trip3, ids.balaji, 50, 30, L([ids.bread, 2, 0])])).toMatch('OVERPAID');
-    const r = await runAs<{ id: string }>(db, ADMIN, SD, [ids.trip3, ids.balaji, 40, 30, L([ids.bread, 2, 0])]);
+    const r = await runAs<{ id: string }>(db, ADMIN, SDT, [ids.trip3, ids.balaji, 40, 30, L([ids.bread, 2, 0]), '222233334444']);
     expect(r.err).toBeUndefined();
     const d = await one<{ cash_received: number; gpay_received: number; new_balance: number }>(
       'select cash_received, gpay_received, new_balance from public.deliveries where id = $1', [r.rows![0].id]);
     expect(d).toEqual({ cash_received: 40, gpay_received: 30, new_balance: 0 });
     expect((await one<{ c: number }>('select private.cash_collected($1) c', [ids.trip3])).c).toBe(100 + 40);
     // Salesman-style edit to GPay only, then cancel: balance back to 0.
-    expect(await errOf(ADMIN, ED, [r.rows![0].id, 0, 70, L([ids.bread, 2, 0])])).toBe('NO ERROR');
+    expect(await errOf(ADMIN, ED, [r.rows![0].id, 0, 70, L([ids.bread, 2, 0])])).toMatch('NEED_TXN');
+    // Its own ID is not a duplicate; spaces typed from the screen are dropped.
+    expect(await errOf(ADMIN, EDT, [r.rows![0].id, 0, 70, L([ids.bread, 2, 0]), '2222 3333 4444'])).toBe('NO ERROR');
+    expect((await one<{ t: string }>('select gpay_txn_id t from public.deliveries where id = $1', [r.rows![0].id])).t).toBe('222233334444');
+    // Admin's payment correction keeps the ID; GPay set to 0 removes it.
+    expect(await errOf(ADMIN, 'select public.edit_payment($1,$2,$3,$4)', [r.rows![0].id, 0, 60, 0])).toBe('NO ERROR');
+    expect((await one<{ t: string }>('select gpay_txn_id t from public.deliveries where id = $1', [r.rows![0].id])).t).toBe('222233334444');
+    expect(await errOf(ADMIN, 'select public.edit_payment($1,$2,$3,$4)', [r.rows![0].id, 70, 0, 0])).toBe('NO ERROR');
+    expect((await one<{ t: string | null }>('select gpay_txn_id t from public.deliveries where id = $1', [r.rows![0].id])).t).toBeNull();
+    expect(await errOf(ADMIN, EDT, [r.rows![0].id, 0, 70, L([ids.bread, 2, 0]), '222233334444'])).toBe('NO ERROR');
     expect((await one<{ c: number }>('select private.cash_collected($1) c', [ids.trip3])).c).toBe(100);
     expect(await errOf(ADMIN, 'select public.cancel_delivery($1)', [r.rows![0].id])).toBe('NO ERROR');
     expect(await bal(ids.balaji)).toBe(0);
@@ -436,7 +459,7 @@ describe('late GPay on a shop entry (edit_payment)', () => {
     expect(await errOf(ADMIN, EP, [ids.d3, 150, 0, 350])).toBe('NO ERROR');
     expect(await settlement()).toEqual({ expected_cash: 650, difference: -50 });
     expect(await bal(ids.velu)).toBe(0);
-    expect((await one<{ n: number }>(`select count(*)::int n from public.audit_log where action = 'edit_payment'`)).n).toBe(3);
+    expect((await one<{ n: number }>(`select count(*)::int n from public.audit_log where action = 'edit_payment' and entity_id = $1`, [ids.d3])).n).toBe(3);
   });
 
   it('SETTLED is locked', async () => {
